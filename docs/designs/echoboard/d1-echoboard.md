@@ -25,9 +25,9 @@ Echoboard holds only fictional data and connects to no outside service, so its d
 
 ## Scenario
 
-Fernbrook Home is a fictional online homewares shop. Without Echoboard, its feedback waits in a shared inbox until someone reads it, and nobody sees the trend.
+Quillmere Homewares is a fictional online homewares shop. Without Echoboard, its feedback waits in a shared inbox until someone reads it, and nobody sees the trend.
 
-- Sam Ortiz, Fernbrook's developer, starts Echoboard with one command, which loads 50 fictional items spread over 6 weeks.
+- Sam Ortiz, Quillmere's developer, starts Echoboard with one command, which loads 50 fictional items spread over 6 weeks.
 - Maya Chen, a customer experience analyst, signs in with the demo account and sees the items counted by theme and by sentiment, with a daily trend line.
 - Tom Okafor writes in the feedback form that he was charged twice and needs it fixed urgently. He rates it 1 out of 5, picks web as the channel and sees a confirmation.
 - In the feedback worklist, Maya sees Tom's item labelled billing, negative and high urgency. Its action is "Escalate to a supervisor", with the reason "Negative billing feedback with high urgency goes to a supervisor."
