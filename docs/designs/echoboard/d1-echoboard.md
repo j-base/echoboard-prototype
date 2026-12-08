@@ -92,7 +92,7 @@ Echoboard stores the names and email addresses customers type in, so it is for f
   - Reason: the reason is what lets a person check and trust an action.
   - Turned down: centring on a fuller case lifecycle, which shows less of the decisioning.
   - Cost: a case carries no deadlines, comments or history beyond its status and owner.
-- **KD-3**: Keyword rules do the labelling, behind one classifier interface that a language model could take over with no other change to the app.
+- **KD-3**: Keyword rules do the labelling, behind one classifier interface that a language model could take over with no other change to the app, though the seed's labels, its case mix and their tests assume the keyword classifier.
   - Reason: rules give the same answer every time and need no API key.
   - Turned down: a language-model classifier, which needs a live key and could fail while Echoboard is being shown.
   - Cost: rules miss sarcasm and mixed feelings, so some labels come out wrong, and the seed and demo messages are written for the rules to label as intended.

@@ -313,14 +313,14 @@ Echoboard serves one presenter on one laptop: about 50 seed items plus the few a
 ### Rules for the feedback item
 
 - **FR-12**: The form MUST accept each field only as its row allows.
-  - Reason: 2,000 characters fits a long complaint, where no cap lets one paste swamp the worklist, and 254 is the longest valid email.
+  - Reason: 2,000 UTF-16 units fits a long complaint, where no cap lets one paste swamp the worklist, and 254 is the longest valid email.
   - Covers: S-1
 
 | Field | Needed | Accepted |
 |---|---|---|
-| Message | Yes | 1 to 2,000 UTF-16 units, as the browser counts them (most emoji count as two, a flag four), ignoring white space at either end |
-| Name | Yes | 1 to 100 UTF-16 units, as the browser counts them (most emoji count as two, a flag four), ignoring white space at either end |
-| Email | Yes | Up to 254 characters: some text, one @, then a domain with a dot |
+| Message | Yes | 1 to 2,000 UTF-16 units (most emoji count as two, a flag four), ignoring white space at either end; the browser stops typing at 2,000, white space included |
+| Name | Yes | 1 to 100 UTF-16 units (most emoji count as two, a flag four), ignoring white space at either end |
+| Email | Yes | Up to 254 UTF-16 units, ignoring white space at either end: some text, one @, then a domain with a dot |
 | Rating | No | A whole number from 1 to 5 |
 | Channel | No | web, email, phone or chat, ignoring case |
 
@@ -434,7 +434,7 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
 - **FR-27a**: The seed loader MUST give an owner to each case it leaves in progress or resolved.
   - Reason: work under way or done has someone behind it.
   - Covers: S-6
-- **FR-28**: A start that finds a fully seeded data file MUST keep its data and load nothing, bringing it up to the latest migration, and MUST refuse, keeping its data, one whose migration fails or whose rows point at missing rows.
+- **FR-28**: A start that finds a fully seeded data file MUST keep its data and load nothing, bringing it up to the latest migration, and MUST refuse, keeping its data, one whose migration fails, whose rows point at missing rows, or whose item guards (FR-1) are gone after it.
   - Reason: the demo's own items survive a restart.
   - Covers: S-6
 - **FR-28a**: A start MUST publish a new data file only once its seeding has finished, and MUST refuse, leaving it as it is, a file at the data path that holds no finished seed.
