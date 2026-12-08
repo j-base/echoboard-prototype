@@ -1,0 +1,310 @@
+{
+  "id": "d4115712-2ff0-4252-b456-358e75a61d39",
+  "prevId": "4aa37cbd-cd67-4373-905f-e2212c097baa",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "cases": {
+      "name": "cases",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_number": {
+          "name": "item_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'new'"
+        },
+        "owner": {
+          "name": "owner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "cases_item_number_unique": {
+          "name": "cases_item_number_unique",
+          "columns": [
+            "item_number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "cases_item_number_feedback_items_number_fk": {
+          "name": "cases_item_number_feedback_items_number_fk",
+          "tableFrom": "cases",
+          "columnsFrom": [
+            "item_number"
+          ],
+          "tableTo": "feedback_items",
+          "columnsTo": [
+            "number"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "cases_status_ck": {
+          "name": "cases_status_ck",
+          "value": "status IN ('new', 'in_progress', 'resolved')"
+        },
+        "cases_owner_ck": {
+          "name": "cases_owner_ck",
+          "value": "owner IS NULL OR owner IN ('Maya Chen', 'Ravi Menon', 'Claire Dubois', 'Jonas Berg')"
+        }
+      }
+    },
+    "feedback_items": {
+      "name": "feedback_items",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "submission_id": {
+          "name": "submission_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "theme_evidence": {
+          "name": "theme_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sentiment": {
+          "name": "sentiment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sentiment_evidence": {
+          "name": "sentiment_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "urgency": {
+          "name": "urgency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "urgency_evidence": {
+          "name": "urgency_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_rule": {
+          "name": "action_rule",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_reason": {
+          "name": "action_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "feedback_items_submission_id_unique": {
+          "name": "feedback_items_submission_id_unique",
+          "columns": [
+            "submission_id"
+          ],
+          "isUnique": true
+        },
+        "feedback_items_arrived_idx": {
+          "name": "feedback_items_arrived_idx",
+          "columns": [
+            "arrived_at",
+            "number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "feedback_items_rating_ck": {
+          "name": "feedback_items_rating_ck",
+          "value": "rating IS NULL OR rating BETWEEN 1 AND 5"
+        },
+        "feedback_items_channel_ck": {
+          "name": "feedback_items_channel_ck",
+          "value": "channel IS NULL OR channel IN ('web', 'email', 'phone', 'chat')"
+        },
+        "feedback_items_theme_ck": {
+          "name": "feedback_items_theme_ck",
+          "value": "theme IN ('billing', 'delivery', 'product_quality', 'support', 'website')"
+        },
+        "feedback_items_sentiment_ck": {
+          "name": "feedback_items_sentiment_ck",
+          "value": "sentiment IN ('positive', 'neutral', 'negative')"
+        },
+        "feedback_items_urgency_ck": {
+          "name": "feedback_items_urgency_ck",
+          "value": "urgency IN ('low', 'medium', 'high')"
+        },
+        "feedback_items_action_ck": {
+          "name": "feedback_items_action_ck",
+          "value": "action IN ('open_case', 'escalate', 'thank_you', 'no_action')"
+        },
+        "feedback_items_rule_ck": {
+          "name": "feedback_items_rule_ck",
+          "value": "action_rule BETWEEN 1 AND 6"
+        }
+      }
+    },
+    "meta": {
+      "name": "meta",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "sessions": {
+      "name": "sessions",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -29,6 +29,9 @@ export type CaseStatus = (typeof CASE_STATUSES)[number];
 export const CHANNELS = ["web", "email", "phone", "chat"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
+export const LOWEST_RATING = 1;
+export const HIGHEST_RATING = 5;
+
 export const STAFF = ["Maya Chen", "Ravi Menon", "Claire Dubois", "Jonas Berg"] as const;
 export type StaffName = (typeof STAFF)[number];
 
