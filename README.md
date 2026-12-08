@@ -55,7 +55,7 @@ check the code style and the types.
 
 - `src/server/classifier/index.ts`: the one place the classifier is chosen. `getClassifier()` builds the
   keyword classifier; another classifier meeting the interface in `src/server/classifier/types.ts`
-  replaces its one line.
+  replaces its one line. The seed's labels, its case mix and their tests assume the keyword classifier.
 - `src/server/rules/action-rules.ts`: the action rules, in order. The first rule an item's labels
   match decides its action and reason.
 - `docs/designs/echoboard/`: the designs.

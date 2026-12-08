@@ -285,7 +285,7 @@ The login guards nothing real: its details are public with the code, the data is
 
 ### Settings
 
-Two, both optional: `ECHOBOARD_DB_PATH` names the data file (`.data/echoboard.db` when unset), which keeps the end-to-end tests' file apart from the presenter's (NFR-4), and `PORT` sets the port (3000 when unset). The demo account (user name `analyst`, password `echoboard-demo`, never shown on the login page), the staff list, the keywords and the action rules are fixed in the code.
+Three, all optional: `ECHOBOARD_DB_PATH` names the data file (`.data/echoboard.db` when unset), which keeps the end-to-end tests' file apart from the presenter's (NFR-4), `PORT` sets the port (3000 when unset), and `ECHOBOARD_DIST_DIR` names the build folder (`.next` when unset), which the end-to-end run sets so it never overwrites the presenter's build. The demo account (user name `analyst`, password `echoboard-demo`, never shown on the login page), the staff list, the keywords and the action rules are fixed in the code.
 
 ### Targets
 
@@ -318,8 +318,8 @@ Echoboard serves one presenter on one laptop: about 50 seed items plus the few a
 
 | Field | Needed | Accepted |
 |---|---|---|
-| Message | Yes | 1 to 2,000 characters as the browser counts them (an emoji counts as two), ignoring spaces at either end |
-| Name | Yes | 1 to 100 characters as the browser counts them (an emoji counts as two), ignoring spaces at either end |
+| Message | Yes | 1 to 2,000 UTF-16 units, as the browser counts them (most emoji count as two, a flag four), ignoring white space at either end |
+| Name | Yes | 1 to 100 UTF-16 units, as the browser counts them (most emoji count as two, a flag four), ignoring white space at either end |
 | Email | Yes | Up to 254 characters: some text, one @, then a domain with a dot |
 | Rating | No | A whole number from 1 to 5 |
 | Channel | No | web, email, phone or chat, ignoring case |
@@ -434,7 +434,7 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
 - **FR-27a**: The seed loader MUST give an owner to each case it leaves in progress or resolved.
   - Reason: work under way or done has someone behind it.
   - Covers: S-6
-- **FR-28**: A start that finds a fully seeded data file MUST keep its data and load nothing.
+- **FR-28**: A start that finds a fully seeded data file MUST keep its data and load nothing, bringing it up to the latest migration, and MUST refuse, keeping its data, one whose migration fails or whose rows point at missing rows.
   - Reason: the demo's own items survive a restart.
   - Covers: S-6
 - **FR-28a**: A start MUST publish a new data file only once its seeding has finished, and MUST refuse, leaving it as it is, a file at the data path that holds no finished seed.
@@ -481,7 +481,7 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
   - Reason: a language model could, and the action rules and dashboard know only these values.
   - Covers: S-2
 - **FR-35**: The app MUST choose its classifier in one place in the code.
-  - Reason: swapping in a language model then changes that place and the new classifier only.
+  - Reason: swapping in a language model then changes that place and the new classifier only, though the seed's labels, case mix (FR-26 to FR-27a) and its tests assume the keyword classifier.
   - From: KD-3
   - Covers: S-2
   - Checked by: reading the code, since no automated test can show where a choice is made.

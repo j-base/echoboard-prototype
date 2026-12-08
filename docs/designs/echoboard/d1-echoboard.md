@@ -17,7 +17,7 @@
 Echoboard is a prototype web app that takes in customer feedback and labels each item with what it is about and how the customer feels, so nothing waits to be sorted by hand. Like the next best action in a decisioning tool, each item then gets exactly one action, always shown with its reason in plain words.
 
 - **Fixed rules make every choice, so each choice has a reason.**
-- **One classifier does the labelling, and an AI language model could replace it with no other change.**
+- **One classifier does the labelling, and an AI language model could replace it with no other change to the app.** The seed's labels, its case mix and their tests assume the keyword classifier.
 - **Analysts work in a familiar case-management workbench layout, under Echoboard's own name and branding.**
 - **The whole app runs on one laptop.**
 
@@ -92,7 +92,7 @@ Echoboard stores the names and email addresses customers type in, so it is for f
   - Reason: the reason is what lets a person check and trust an action.
   - Turned down: centring on a fuller case lifecycle, which shows less of the decisioning.
   - Cost: a case carries no deadlines, comments or history beyond its status and owner.
-- **KD-3**: Keyword rules do the labelling, behind one classifier interface that a language model could take over with no other change.
+- **KD-3**: Keyword rules do the labelling, behind one classifier interface that a language model could take over with no other change to the app.
   - Reason: rules give the same answer every time and need no API key.
   - Turned down: a language-model classifier, which needs a live key and could fail while Echoboard is being shown.
   - Cost: rules miss sarcasm and mixed feelings, so some labels come out wrong, and the seed and demo messages are written for the rules to label as intended.

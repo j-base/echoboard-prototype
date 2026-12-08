@@ -374,7 +374,7 @@ function arrival(now: Date, item: SeedItem): Date {
 /**
  * Saves each entry through intake, dated back from `now`, and moves its case where the seed has
  * worked on it. A case state is skipped where the item opened no case, as another classifier may
- * label it differently and a classifier swap must not break the setup step.
+ * label it differently; a classifier that refuses a seed item still stops setup.
  */
 export async function loadSeed(db: Db, now: Date): Promise<void> {
   for (const item of SEED_ITEMS) {
