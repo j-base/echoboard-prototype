@@ -285,7 +285,7 @@ The login guards nothing real: its details are public with the code, the data is
 
 ### Settings
 
-None. The demo account (user name `analyst`, password `echoboard-demo`, never shown on the login page), the staff list, the keywords and the action rules are fixed in the code.
+Two, both optional: `ECHOBOARD_DB_PATH` names the data file (`.data/echoboard.db` when unset), which keeps the end-to-end tests' file apart from the presenter's (NFR-4), and `PORT` sets the port (3000 when unset). The demo account (user name `analyst`, password `echoboard-demo`, never shown on the login page), the staff list, the keywords and the action rules are fixed in the code.
 
 ### Targets
 
@@ -307,7 +307,7 @@ Echoboard serves one presenter on one laptop: about 50 seed items plus the few a
 | Action rules | Turn three labels into an action, its rule number and its reason |
 | Login | Checks the demo account, and starts and ends sessions |
 | Analyst pages | The workbench screens and the case changes |
-| Seed loader | Creates and seeds the data file when it is missing or its seeding never finished |
+| Seed loader | Creates and seeds the data file when it is missing, and publishes it only once its seeding finishes |
 | Data file | Holds the items and the cases |
 
 ### Rules for the feedback item
@@ -318,8 +318,8 @@ Echoboard serves one presenter on one laptop: about 50 seed items plus the few a
 
 | Field | Needed | Accepted |
 |---|---|---|
-| Message | Yes | 1 to 2,000 characters, ignoring spaces at either end |
-| Name | Yes | 1 to 100 characters, ignoring spaces at either end |
+| Message | Yes | 1 to 2,000 characters as the browser counts them (an emoji counts as two), ignoring spaces at either end |
+| Name | Yes | 1 to 100 characters as the browser counts them (an emoji counts as two), ignoring spaces at either end |
 | Email | Yes | Up to 254 characters: some text, one @, then a domain with a dot |
 | Rating | No | A whole number from 1 to 5 |
 | Channel | No | web, email, phone or chat, ignoring case |
@@ -359,8 +359,8 @@ The examples for these rules are under [Taking in feedback](#taking-in-feedback)
 - **FR-18a**: One submission MUST save at most one item, however many times it is sent.
   - Reason: a double click while the classifier answers late (FR-33) would save it twice.
   - Covers: S-1
-- **FR-18b**: The form MUST ignore further submits until its confirmation or a refusal shows.
-  - Reason: a button that still works invites a second click.
+- **FR-18b**: Once the page has loaded, the form MUST ignore further submits until its confirmation or a refusal shows.
+  - Reason: a button that still works invites a second click; a click before the page has loaded still saves one item (FR-18a).
   - Covers: S-1
 
 ### Working the screens
@@ -404,10 +404,13 @@ The dashboard counts items by the day they arrived.
 - **FR-24**: The date control MUST refuse a from date after the to date.
   - Reason: a reversed range shows empty counts that look like lost data.
   - Covers: S-5
+- **FR-24a**: The date control MUST refuse chosen from and to dates that do not exist or are more than 366 days apart, and any range it does not offer, with an error and no counts.
+  - Reason: chosen dates have no other bound, so their daily trend line would have none, where every day starts at the first item's arrival.
+  - Covers: S-5
 
 ### Loading the demo data
 
-When the data file is missing, or its seeding never finished, the seed loader creates it afresh and loads the demo items through intake, so their labels, actions and cases come from the live rules. It then moves some cases on, so every status shows.
+When the data file is missing, the seed loader seeds a new one, publishing it only once the seed is finished, and loads the demo items through intake, so their labels, actions and cases come from the live rules. It then moves some cases on, so every status shows.
 
 | ID | Given | When | Then | Rules |
 |---|---|---|---|---|
@@ -434,8 +437,8 @@ When the data file is missing, or its seeding never finished, the seed loader cr
 - **FR-28**: A start that finds a fully seeded data file MUST keep its data and load nothing.
   - Reason: the demo's own items survive a restart.
   - Covers: S-6
-- **FR-28a**: A start that finds a data file whose seeding never finished MUST replace it with a full seed.
-  - Reason: a first start stopped partway would otherwise leave a part seed for good.
+- **FR-28a**: A start MUST publish a new data file only once its seeding has finished, and MUST refuse, leaving it as it is, a file at the data path that holds no finished seed.
+  - Reason: a first start stopped partway then leaves no file, so the next start seeds afresh, while a file the seed loader did not finish may hold data it must not delete.
   - Covers: S-6
 - **FR-29**: Every fresh seed MUST give the same items, labels, case states and case owners, with dates moved to the new start.
   - Reason: the presenter rehearses on the data the audience sees, where a random sample changes the counts.
