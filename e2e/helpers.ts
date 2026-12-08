@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "@/server/auth/demo-account";
 
 export type FeedbackFields = {
@@ -10,6 +10,8 @@ export type FeedbackFields = {
 };
 
 const CUSTOMER = { name: "Tom Okafor", email: "tom@example.com" };
+
+const THANKS = "Thank you for your feedback. We read every message.";
 
 let tagCount = 0;
 
@@ -36,6 +38,15 @@ export async function fillForm(page: Page, fields: FeedbackFields): Promise<void
 export async function submit(page: Page, fields: FeedbackFields): Promise<void> {
   await fillForm(page, fields);
   await page.getByRole("button", { name: "Send feedback" }).click();
+}
+
+export const confirmation = (page: Page) => page.getByRole("status").filter({ hasText: THANKS });
+
+/** A count's text, or its `attribute`: digits only, so a missing or blank count fails here instead of reading as 0. */
+export async function readCount(count: Locator, attribute?: string): Promise<number> {
+  const text = attribute === undefined ? await count.textContent() : await count.getAttribute(attribute);
+  expect(text).toMatch(/^\d+$/);
+  return Number(text);
 }
 
 /** Digits only, so a message carrying it matches no classifier keyword. */
