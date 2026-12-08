@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -80,11 +81,11 @@ function countRows(path: string, table: string): number {
 
 const itemCount = (path: string) => countRows(path, "feedback_items");
 
-/** Marks a finished file's latest migration unapplied, dropping the item guards it made unless `keepGuards`. */
-function forgetLatestMigration(path: string, keepGuards = false): void {
+/** Marks a finished file's latest migration unapplied, dropping each item guard it made but those in `kept`. */
+function forgetLatestMigration(path: string, kept: readonly string[] = []): void {
   const client = new Database(path, { fileMustExist: true });
   try {
-    if (!keepGuards) client.exec("DROP TRIGGER feedback_items_no_update; DROP TRIGGER feedback_items_no_delete");
+    for (const guard of ITEM_GUARDS) if (!kept.includes(guard)) client.exec(`DROP TRIGGER ${guard}`);
     const latest = "DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)";
     expect(client.prepare(latest).run().changes).toBe(1);
   } finally {
@@ -100,6 +101,42 @@ function itemGuards(path: string): string[] {
   } finally {
     client.close();
   }
+}
+
+/**
+ * The real migrations plus one rebuilding feedback_items as drizzle-kit does: a new table, the rows
+ * copied, the old table dropped, the new one renamed, its indexes and triggers made again.
+ */
+function migrationsWithItemRebuild(path: string): string {
+  const folder = join(dir, "migrations");
+  cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+  const client = new Database(path, { readonly: true, fileMustExist: true });
+  let statements: string[];
+  try {
+    const schemaRows = client
+      .prepare("SELECT type, sql FROM sqlite_master WHERE tbl_name = 'feedback_items' AND sql IS NOT NULL")
+      .all() as { type: string; sql: string }[];
+    const columns = (client.pragma("table_info(feedback_items)") as { name: string }[]).map((column) => `\`${column.name}\``);
+    statements = [
+      "PRAGMA foreign_keys=OFF",
+      ...schemaRows.filter((row) => row.type === "table").map((row) => row.sql.replace("`feedback_items`", "`__new_feedback_items`")),
+      `INSERT INTO \`__new_feedback_items\`(${columns.join(", ")}) SELECT ${columns.join(", ")} FROM \`feedback_items\``,
+      "DROP TABLE `feedback_items`",
+      "ALTER TABLE `__new_feedback_items` RENAME TO `feedback_items`",
+      "PRAGMA foreign_keys=ON",
+      ...schemaRows.filter((row) => row.type !== "table").map((row) => row.sql),
+    ];
+  } finally {
+    client.close();
+  }
+  const tag = "9999_item_rebuild";
+  writeFileSync(join(folder, `${tag}.sql`), statements.join(";--> statement-breakpoint\n"));
+  const journalPath = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { idx: number; when: number; tag: string }[] };
+  const last = journal.entries[journal.entries.length - 1];
+  journal.entries.push({ ...last, idx: last.idx + 1, when: last.when + 1, tag });
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return folder;
 }
 
 function storedSecret(path: string): string {
@@ -200,18 +237,88 @@ describe("ensureDatabase", () => {
     expect(countRows(path, "__drizzle_migrations")).toBe(readdirSync(MIGRATIONS_FOLDER).filter((name) => name.endsWith(".sql")).length);
   });
 
+  it("brings a kept file with cases through a migration that rebuilds the items table, keeping every row", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    await addItem(path);
+    const cases = countRows(path, "cases");
+    expect(cases).toBeGreaterThan(0);
+    const folder = migrationsWithItemRebuild(path);
+    expect(readFileSync(join(folder, "9999_item_rebuild.sql"), "utf8")).toContain("DROP TABLE `feedback_items`");
+
+    expect(await ensureDatabase(path, { migrationsFolder: folder })).toBe("kept");
+    expect(countRows(path, "__drizzle_migrations")).toBe(readdirSync(folder).filter((name) => name.endsWith(".sql")).length);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+    expect(countRows(path, "cases")).toBe(cases);
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+  });
+
   it("refuses a kept file whose upgrade fails, naming it and the cause, its migration rolled back", async () => {
     expect(await ensureDatabase(path)).toBe("created");
-    // The guards stay, so applying the latest migration again fails on every attempt.
-    forgetLatestMigration(path, true);
+    // Only the delete guard stays, so the latest migration makes the update guard, then fails, every attempt.
+    forgetLatestMigration(path, ["feedback_items_no_delete"]);
     const applied = countRows(path, "__drizzle_migrations");
 
     await expect(ensureDatabase(path)).rejects.toThrow(
-      `The data file ${path} could not be brought up to the latest migration (trigger feedback_items_no_update already exists); it was left as it is.`,
+      `The data file ${path} could not be brought up to the latest migration (trigger feedback_items_no_delete already exists); its migration was rolled back.`,
     );
     expect(countRows(path, "__drizzle_migrations")).toBe(applied);
-    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+    expect(itemGuards(path)).toEqual(["feedback_items_no_delete"]);
     expect(itemCount(path)).toBe(SEED_ITEMS.length);
+  });
+
+  it("refuses a kept file whose rows cannot be checked after its upgrade, keeping the migration it ran once", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    forgetLatestMigration(path);
+    const { prepare, pragma } = Database.prototype;
+    let begins = 0;
+    const prepareSpy = vi.spyOn(Database.prototype, "prepare").mockImplementation(function (this: Database.Database, source) {
+      if (source === "BEGIN") begins++;
+      return prepare.call(this, source);
+    });
+    const pragmaSpy = vi.spyOn(Database.prototype, "pragma").mockImplementation(function (this: Database.Database, source, options) {
+      if (source === "foreign_key_check") throw new Error("the check stopped");
+      return pragma.call(this, source, options);
+    });
+    onTestFinished(() => {
+      prepareSpy.mockRestore();
+      pragmaSpy.mockRestore();
+    });
+
+    await expect(ensureDatabase(path)).rejects.toThrow(
+      new Error(
+        `The data file ${path} could not be checked for rows that point at missing rows (the check stopped); ` +
+          "any migration applied to it just now was kept. Start again to check it once more, or move it aside, " +
+          "with any -wal, -shm or -journal file next to it, to start a new one.",
+      ),
+    );
+    expect(begins).toBe(1);
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+  });
+
+  it("refuses a kept file it cannot open for its upgrade while another connection reads it, naming it, left as it is", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    const bytes = readFileSync(path);
+    expect(JOURNAL_MODE_BYTES.map((at) => bytes[at])).toEqual([ROLLBACK_JOURNAL_MODE, ROLLBACK_JOURNAL_MODE]);
+    const reader = new Database(path, { readonly: true, fileMustExist: true });
+    reader.exec("BEGIN");
+    reader.prepare("SELECT count(*) FROM meta").get();
+    // No wait on the reader, so the switch to WAL fails at once instead of after the busy timeout.
+    const { pragma } = Database.prototype;
+    const spy = vi.spyOn(Database.prototype, "pragma").mockImplementation(function (this: Database.Database, source, options) {
+      return pragma.call(this, source.startsWith("busy_timeout") ? "busy_timeout = 0" : source, options);
+    });
+    onTestFinished(() => {
+      spy.mockRestore();
+      reader.close();
+    });
+
+    await expect(ensureDatabase(path)).rejects.toThrow(
+      new Error(
+        `The data file ${path} could not be opened to bring it up to the latest migration (database is locked); ` +
+          "it was left as it is.",
+      ),
+    );
+    expect(readFileSync(path).equals(bytes)).toBe(true);
   });
 
   it("refuses a kept file holding a case whose item is missing, naming it, and loads nothing", async () => {
@@ -446,6 +553,25 @@ describe("a reset of the default data file", () => {
       const alias = join(dir, `.data/ECHOBOARD.db${sibling}`);
       await expect(ensureDatabase(alias, { fresh: true, root: dir })).rejects.toThrow(/default data file/);
     }
+    expect(readdirSync(join(dir, ".data")).sort()).toEqual(["echoboard.db-wal", "inner"]);
+    expect(readFileSync(join(dir, ".data", "echoboard.db-wal"), "utf8")).toBe(DECOY);
+    expect(loadSeed).not.toHaveBeenCalled();
+  });
+
+  // A volume that ignores case (HFS+) also drops these from names; APFS keeps them.
+  it.each([
+    ["U+200C", "\u200c"],
+    ["U+200F", "\u200f"],
+    ["U+202A", "\u202a"],
+    ["U+202E", "\u202e"],
+    ["U+206A", "\u206a"],
+    ["U+206F", "\u206f"],
+    ["U+FEFF", "\ufeff"],
+  ])("is refused through a name holding %s, which such a volume ignores, while the default file is absent", async (_, ignored) => {
+    rmSync(join(dir, ".data", "echoboard.db"));
+
+    const alias = join(dir, `.data/echo${ignored}board.db`);
+    await expect(ensureDatabase(alias, { fresh: true, root: dir })).rejects.toThrow(/default data file/);
     expect(readdirSync(join(dir, ".data")).sort()).toEqual(["echoboard.db-wal", "inner"]);
     expect(readFileSync(join(dir, ".data", "echoboard.db-wal"), "utf8")).toBe(DECOY);
     expect(loadSeed).not.toHaveBeenCalled();

@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { writeSessionSecret } from "@/server/auth/tokens";
-import { DEFAULT_DB_PATH, hasSeedComplete, openDatabase } from "@/server/db/client";
+import { DEFAULT_DB_PATH, hasSeedComplete, openDatabase, type Db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { loadSeed } from "@/server/seed/seed-items";
 
@@ -30,8 +30,12 @@ function causeMessage(error: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+// Code points a volume that ignores case (HFS+) also drops from names, so one inside a name still
+// reaches the file named without it.
+const IGNORED_IN_NAMES = /[\u200C-\u200F\u202A-\u202E\u206A-\u206F\uFEFF]/g;
+
 // Upper-casing first also folds the long s (U+017F), which a volume that ignores case reads as s.
-const foldCase = (path: string) => path.toUpperCase().toLowerCase();
+const foldCase = (path: string) => path.replace(IGNORED_IN_NAMES, "").toUpperCase().toLowerCase();
 
 /**
  * The real path of the raw path's nearest existing entry, then the rest as written. Resolving
@@ -58,7 +62,8 @@ function sameFile(a: string, b: string): boolean {
 // anywhere else, that names another file, so the root's own default is refused as well. Its -wal,
 // -shm, -journal and staging copies are refused too, as a reset deletes what it is aimed at.
 // Compared without case, as no real path settles the case of an absent file; on a volume that
-// heeds case this also refuses a different file whose name differs only in case, the safe side.
+// heeds case or keeps those dropped code points, this also refuses a different file whose name
+// differs only in them, the safe side.
 function isDefaultFile(path: string, root: string): boolean {
   const target = foldCase(realPath(path));
   return [DEFAULT_DB_PATH, join(root, DEFAULT_DB_PATH)].some((candidate) => {
@@ -91,38 +96,66 @@ function inspect(path: string): SetupOutcome {
   return "kept";
 }
 
-// Returns the tables holding a row that points at a missing row once migrated.
-function migrateKept(path: string): string[] {
-  const db = openDatabase(path, { create: false, journal: "wal" });
+function migrateKept(db: Db, path: string, migrationsFolder: string): void {
   try {
-    // Off before migrate's BEGIN: inside it, a table rebuild's own PRAGMA foreign_keys=OFF does
-    // nothing, and the rebuild's DROP TABLE would fail on a file with cases.
-    db.$client.pragma("foreign_keys = OFF");
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    const broken = db.$client.pragma("foreign_key_check") as { table: string }[];
-    return [...new Set(broken.map((row) => row.table))];
-  } finally {
-    db.$client.close();
+    migrate(db, { migrationsFolder });
+  } catch {
+    // Migrate reads the last applied migration before its BEGIN, so an overlapping start can apply
+    // it first and fail this attempt; the retry then finds nothing pending. Each attempt rolls back.
+    // This holds only while each migration fails when run twice, as DDL does: a data UPDATE or
+    // INSERT would apply twice.
+    try {
+      migrate(db, { migrationsFolder });
+    } catch (cause) {
+      throw new Error(
+        `The data file ${path} could not be brought up to the latest migration (${causeMessage(cause)}); ` +
+          `its migration was rolled back. ${MOVE_ASIDE}`,
+      );
+    }
   }
+}
+
+// Returns the tables holding a row that points at a missing row. It runs after migrate's COMMIT,
+// so any migration applied stays, whatever it finds or however it fails.
+function brokenTables(db: Db, path: string): string[] {
+  let broken: { table: string }[];
+  try {
+    broken = db.$client.pragma("foreign_key_check") as { table: string }[];
+  } catch (cause) {
+    throw new Error(
+      `The data file ${path} could not be checked for rows that point at missing rows (${causeMessage(cause)}); ` +
+        "any migration applied to it just now was kept. Start again to check it once more, or move it aside, " +
+        "with any -wal, -shm or -journal file next to it, to start a new one.",
+    );
+  }
+  return [...new Set(broken.map((row) => row.table))];
 }
 
 // A finished file kept from an earlier start may predate a migration added since; the app never
 // migrates, so this is its one chance. Only after inspect, so a file it refuses is never written.
-function upgrade(path: string): SetupOutcome {
+function upgrade(path: string, migrationsFolder: string): SetupOutcome {
+  let db: Db;
+  try {
+    db = openDatabase(path, { create: false, journal: "wal" });
+  } catch (cause) {
+    // Most likely another connection holding the file, which the switch to WAL waits on; no
+    // move-aside advice, as nothing is wrong with the file.
+    throw new Error(
+      `The data file ${path} could not be opened to bring it up to the latest migration (${causeMessage(cause)}); ` +
+        "it was left as it is.",
+    );
+  }
   let broken: string[];
   try {
-    broken = migrateKept(path);
-  } catch {
-    // Migrate reads the last applied migration before its BEGIN, so an overlapping start can apply
-    // it first and fail this attempt; the retry then finds nothing pending. Each attempt rolls back.
-    try {
-      broken = migrateKept(path);
-    } catch (cause) {
-      throw unusable(path, `could not be brought up to the latest migration (${causeMessage(cause)})`);
-    }
+    // Off before migrate's BEGIN: inside it, a table rebuild's own PRAGMA foreign_keys=OFF does
+    // nothing, and the rebuild's DROP TABLE would fail on a file with cases.
+    db.$client.pragma("foreign_keys = OFF");
+    migrateKept(db, path, migrationsFolder);
+    broken = brokenTables(db, path);
+  } finally {
+    db.$client.close();
   }
   if (broken.length > 0) {
-    // The check runs after migrate's COMMIT, so any migration it applied stays.
     throw new Error(
       `The data file ${path} has rows in ${broken.join(", ")} that point at missing rows; ` +
         `any migration applied to it just now was kept. ${MOVE_ASIDE}`,
@@ -147,11 +180,11 @@ function publish(staging: string, path: string): SetupOutcome {
   return "created";
 }
 
-async function create(path: string, now: Date): Promise<SetupOutcome> {
+async function create(path: string, now: Date, migrationsFolder: string): Promise<SetupOutcome> {
   const staging = `${path}${STAGING_SUFFIX}-${randomBytes(STAGING_ID_BYTES).toString("hex")}`;
   const db = openDatabase(staging, { create: true, journal: "delete" });
   try {
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    migrate(db, { migrationsFolder });
     writeSessionSecret(db);
     await loadSeed(db, now);
     db.insert(schema.meta).values({ key: schema.META_KEYS.seedComplete, value: now.toISOString() }).run();
@@ -162,15 +195,18 @@ async function create(path: string, now: Date): Promise<SetupOutcome> {
 }
 
 /**
- * Keeps a finished data file, brought up to the latest migration, or makes one: migrated, seeded
+ * Keeps a finished data file, brought up to the latest migration (refusing one whose migration
+ * fails, which it rolls back, or whose rows point at missing rows), or makes one: migrated, seeded
  * and marked finished under a staging name, then published. Without `fresh`, a file it did not
  * finish is never deleted; `fresh` deletes the file first, and refuses the default one, named from
- * the working directory or from `root` (the repo root unless given). Called only by the setup step.
+ * the working directory or from `root` (the repo root unless given). `migrationsFolder` (the
+ * repo's own unless given) is for tests. Called only by the setup step.
  */
 export async function ensureDatabase(
   path: string,
-  opts: { now?: Date; fresh?: boolean; root?: string } = {},
+  opts: { now?: Date; fresh?: boolean; root?: string; migrationsFolder?: string } = {},
 ): Promise<SetupOutcome> {
+  const migrationsFolder = opts.migrationsFolder ?? MIGRATIONS_FOLDER;
   if (opts.fresh) {
     if (isDefaultFile(path, opts.root ?? REPO_ROOT)) {
       throw new Error(`Refusing to reset the default data file ${path}; set ECHOBOARD_DB_PATH to another file.`);
@@ -179,11 +215,11 @@ export async function ensureDatabase(
     removeLeftovers(path);
   } else if (isPresent(path)) {
     inspect(path);
-    return upgrade(path);
+    return upgrade(path, migrationsFolder);
   } else {
     // No await since the absence check, so the gap in which another start could publish a file
     // here, whose -wal this would then remove, stays a few system calls wide.
     removeLeftovers(path);
   }
-  return create(path, opts.now ?? new Date());
+  return create(path, opts.now ?? new Date(), migrationsFolder);
 }
