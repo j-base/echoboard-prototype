@@ -4,7 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb, openDatabase } from "@/server/db/client";
+import { closeDb, dataFilePath, DEFAULT_DB_PATH, getDb, openDatabase } from "@/server/db/client";
 import { META_KEYS, meta } from "@/server/db/schema";
 import { MIGRATIONS_FOLDER } from "./helpers";
 
@@ -55,6 +55,14 @@ function crashedMidWrite(): { path: string; rolledBack: Buffer } {
   vi.stubEnv("ECHOBOARD_DB_PATH", path);
   return { path, rolledBack: readFileSync(source) };
 }
+
+describe("dataFilePath", () => {
+  it("reads an empty ECHOBOARD_DB_PATH as unset, naming the default data file", () => {
+    vi.stubEnv("ECHOBOARD_DB_PATH", "");
+
+    expect(dataFilePath()).toBe(DEFAULT_DB_PATH);
+  });
+});
 
 describe("openDatabase", () => {
   it("refuses a missing file unless it may create one, and creates no file", () => {

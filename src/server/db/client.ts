@@ -21,7 +21,8 @@ const JOURNAL_MODES: Readonly<Record<Exclude<Journal, "none">, string>> = {
 const shared = globalThis as typeof globalThis & { echoboardDb?: Db };
 
 export function dataFilePath(): string {
-  return process.env.ECHOBOARD_DB_PATH ?? DEFAULT_DB_PATH;
+  // Not ??: an empty value means unset, never a file with no name.
+  return process.env.ECHOBOARD_DB_PATH || DEFAULT_DB_PATH;
 }
 
 export function openDatabase(path: string, opts: OpenOptions): Db {
@@ -39,10 +40,13 @@ export function openDatabase(path: string, opts: OpenOptions): Db {
   return drizzle(client, { schema });
 }
 
-// Read-only, so neither a pragma nor crash recovery (a hot journal's rollback, a WAL's checkpoint)
-// can change the bytes of a file that is not set up; a WAL-mode file still gains -wal and -shm.
-function hasSeedComplete(path: string): boolean {
-  const client = new Database(path, { readonly: true, timeout: BUSY_TIMEOUT_MS });
+/**
+ * Whether the file holds a seed_complete row, the one mark of a finished data file. Read-only, so
+ * neither a pragma nor crash recovery (a hot journal's rollback, a WAL's checkpoint) can change the
+ * bytes of a file that is not set up; a WAL-mode file still gains -wal and -shm.
+ */
+export function hasSeedComplete(path: string): boolean {
+  const client = new Database(path, { readonly: true, fileMustExist: true, timeout: BUSY_TIMEOUT_MS });
   try {
     const seeded = drizzle(client, { schema })
       .select({ key: schema.meta.key })

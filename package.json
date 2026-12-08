@@ -6,14 +6,15 @@
     "node": "^22.14.0 || >=24"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "tsx scripts/setup-db.ts && next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start --hostname 127.0.0.1",
+    "start": "tsx scripts/setup-db.ts && next start --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:reset-e2e": "tsx scripts/setup-db.ts --fresh"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

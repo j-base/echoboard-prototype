@@ -1,0 +1,376 @@
+import { randomUUID } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import Database from "better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasSeedComplete, openDatabase } from "@/server/db/client";
+import { META_KEYS, meta } from "@/server/db/schema";
+import { intake } from "@/server/intake/intake";
+import { ensureDatabase, type SetupOutcome } from "@/server/seed/ensure-database";
+import { loadSeed, SEED_ITEMS } from "@/server/seed/seed-items";
+import { MIGRATIONS_FOLDER } from "./helpers";
+
+vi.mock("@/server/seed/seed-items", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/server/seed/seed-items")>();
+  return { ...real, loadSeed: vi.fn(real.loadSeed) };
+});
+
+const { loadSeed: realLoadSeed } =
+  await vi.importActual<typeof import("@/server/seed/seed-items")>("@/server/seed/seed-items");
+
+const START_DIR = process.cwd();
+const DATA_FILE = "data.db";
+const NOT_SQLITE = "not a data file";
+const SECRET_BYTES = 32;
+const WAL_HEADER_BYTES = 32;
+// Bytes 18 and 19 of a SQLite header read 1 in rollback-journal mode and 2 in WAL mode.
+const JOURNAL_MODE_BYTES = [18, 19] as const;
+const ROLLBACK_JOURNAL_MODE = 1;
+const WAL_MODE = 2;
+// Enough changed pages that SQLite writes some to the file while the write is still open.
+const SPILL_ROWS = 50;
+const SPILL_ROW_BYTES = 1000;
+// A staging copy's name as a start that crashed would leave it.
+const LEFTOVER_STAGING = ".seeding-0123456789ab";
+
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "echoboard-setup-"));
+  vi.mocked(loadSeed).mockReset();
+});
+
+afterEach(() => {
+  process.chdir(START_DIR);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** A migrated DELETE-journal file with no seed_complete row, or with one when `complete`. */
+function migratedFile(path: string, complete = false): void {
+  const db = openDatabase(path, { create: true, journal: "delete" });
+  migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  if (complete) db.insert(meta).values({ key: META_KEYS.seedComplete, value: "elsewhere" }).run();
+  db.$client.close();
+}
+
+function itemCount(path: string): number {
+  const client = new Database(path, { readonly: true, fileMustExist: true });
+  try {
+    return (client.prepare("SELECT count(*) AS n FROM feedback_items").get() as { n: number }).n;
+  } finally {
+    client.close();
+  }
+}
+
+function storedSecret(path: string): string {
+  const client = new Database(path, { readonly: true, fileMustExist: true });
+  try {
+    return (client.prepare("SELECT value FROM meta WHERE key = ?").get(META_KEYS.sessionSecret) as { value: string }).value;
+  } finally {
+    client.close();
+  }
+}
+
+/** Saves one more item the way the running app does, through its WAL-mode connection. */
+async function addItem(path: string): Promise<void> {
+  const db = openDatabase(path, { create: false, journal: "wal" });
+  const raw = {
+    submissionId: randomUUID(),
+    message: "The checkout page froze.",
+    name: "Ada Lin",
+    email: "ada@example.org",
+    rating: "",
+    channel: "",
+  };
+  expect(await intake(db, raw)).toMatchObject({ status: "saved" });
+  db.$client.close();
+}
+
+/** A real -wal, -shm and hot -journal of another file, left beside `path` with no file there. */
+function orphanSidecars(path: string): void {
+  const walSource = join(dir, "wal-source.db");
+  const walWriter = new Database(walSource);
+  walWriter.pragma("journal_mode = WAL");
+  walWriter.exec("CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('left behind')");
+  copyFileSync(`${walSource}-wal`, `${path}-wal`);
+  copyFileSync(`${walSource}-shm`, `${path}-shm`);
+  walWriter.close();
+
+  const journalSource = join(dir, "journal-source.db");
+  migratedFile(journalSource);
+  const journalWriter = new Database(journalSource, { fileMustExist: true });
+  journalWriter.pragma("cache_size = 1");
+  journalWriter.exec("BEGIN");
+  const insert = journalWriter.prepare("INSERT INTO meta (key, value) VALUES (?, ?)");
+  for (let row = 0; row < SPILL_ROWS; row++) insert.run(`filler-${row}`, "x".repeat(SPILL_ROW_BYTES));
+  copyFileSync(`${journalSource}-journal`, `${path}-journal`);
+  journalWriter.exec("ROLLBACK");
+  journalWriter.close();
+  rmSync(walSource);
+  rmSync(journalSource);
+}
+
+describe("ensureDatabase", () => {
+  let path: string;
+
+  beforeEach(() => {
+    path = join(dir, DATA_FILE);
+  });
+
+  it("keeps a complete file, with an item added since, and loads nothing into it again", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    await addItem(path);
+
+    expect(await ensureDatabase(path)).toBe("kept");
+    expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+    expect(loadSeed).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces a create a crash interrupted part way through the seed with a full seed", async () => {
+    migratedFile(`${path}${LEFTOVER_STAGING}`);
+    await addItem(`${path}${LEFTOVER_STAGING}`);
+
+    expect(await ensureDatabase(path)).toBe("created");
+    expect(itemCount(path)).toBe(SEED_ITEMS.length);
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+  });
+
+  it.each<[string, (path: string) => void]>([
+    ["a file that is not SQLite", (path) => writeFileSync(path, NOT_SQLITE)],
+    [
+      "a rollback-journal SQLite file with no seed_complete row",
+      (path) => {
+        migratedFile(path);
+        const header = readFileSync(path);
+        expect(JOURNAL_MODE_BYTES.map((at) => header[at])).toEqual([ROLLBACK_JOURNAL_MODE, ROLLBACK_JOURNAL_MODE]);
+      },
+    ],
+  ])("refuses %s, naming it, keeping its bytes and starting no seed", async (_, make) => {
+    make(path);
+    const bytes = readFileSync(path);
+
+    await expect(ensureDatabase(path)).rejects.toThrow(path);
+    expect(readFileSync(path).equals(bytes)).toBe(true);
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+    expect(loadSeed).not.toHaveBeenCalled();
+  });
+
+  it("refuses a WAL-mode SQLite file with no seed_complete row, keeping its bytes and its -wal's", async () => {
+    const source = join(dir, "wal-writer.db");
+    const writer = openDatabase(source, { create: true, journal: "wal" });
+    migrate(writer, { migrationsFolder: MIGRATIONS_FOLDER });
+    copyFileSync(source, path);
+    copyFileSync(`${source}-wal`, `${path}-wal`);
+    writer.$client.close();
+    const bytes = readFileSync(path);
+    const wal = readFileSync(`${path}-wal`);
+    expect(JOURNAL_MODE_BYTES.map((at) => bytes[at])).toEqual([WAL_MODE, WAL_MODE]);
+    expect(wal.length).toBeGreaterThan(WAL_HEADER_BYTES);
+
+    await expect(ensureDatabase(path)).rejects.toThrow(path);
+    expect(readFileSync(path).equals(bytes)).toBe(true);
+    expect(readFileSync(`${path}-wal`).equals(wal)).toBe(true);
+    expect(loadSeed).not.toHaveBeenCalled();
+  });
+
+  it("publishes nothing at the path when the seed fails part way", async () => {
+    vi.mocked(loadSeed).mockRejectedValueOnce(new Error("the seed stopped"));
+
+    await expect(ensureDatabase(path)).rejects.toThrow("the seed stopped");
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("removes another file's -wal, -shm and -journal left at a missing path before it creates", async () => {
+    orphanSidecars(path);
+    expect(statSync(`${path}-wal`).size).toBeGreaterThan(WAL_HEADER_BYTES);
+
+    expect(await ensureDatabase(path)).toBe("created");
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length);
+  });
+
+  it("keeps a file that appeared at the path during the seed, unchanged, and discards its own", async () => {
+    let appeared = Buffer.alloc(0);
+    vi.mocked(loadSeed).mockImplementationOnce(async (db, now) => {
+      migratedFile(path, true);
+      appeared = readFileSync(path);
+      await realLoadSeed(db, now);
+    });
+
+    expect(await ensureDatabase(path)).toBe("kept");
+    expect(appeared.length).toBeGreaterThan(0);
+    expect(readFileSync(path).equals(appeared)).toBe(true);
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+  });
+
+  it("refuses a foreign file that appeared at the path during the seed, unchanged, and discards its own", async () => {
+    vi.mocked(loadSeed).mockImplementationOnce(async (db, now) => {
+      writeFileSync(path, NOT_SQLITE);
+      await realLoadSeed(db, now);
+    });
+
+    await expect(ensureDatabase(path)).rejects.toThrow(path);
+    expect(readFileSync(path, "utf8")).toBe(NOT_SQLITE);
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+  });
+
+  it("writes each created file its own random 32-byte session secret", async () => {
+    const other = join(dir, "other.db");
+    await ensureDatabase(path);
+    await ensureDatabase(other);
+
+    const secrets = [path, other].map(storedSecret);
+    for (const secret of secrets) {
+      expect(Buffer.from(secret, "base64url")).toHaveLength(SECRET_BYTES);
+      expect(Buffer.from(secret, "base64url").toString("base64url")).toBe(secret);
+    }
+    expect(secrets[0]).not.toBe(secrets[1]);
+  });
+
+  it("fails a start whose copy an overlapping start swept away; the other publishes its full seed", async () => {
+    let openGate = () => {};
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    let later: Promise<SetupOutcome> | undefined;
+    vi.mocked(loadSeed)
+      .mockImplementationOnce(async (db, now) => {
+        await realLoadSeed(db, now);
+        // The later start sweeps and stages as this one closes its copy: after its last write, before its publish.
+        const close = db.$client.close.bind(db.$client);
+        vi.spyOn(db.$client, "close").mockImplementationOnce(() => {
+          close();
+          later = ensureDatabase(path);
+          return db.$client;
+        });
+      })
+      .mockImplementationOnce(async (db, now) => {
+        await gate;
+        await realLoadSeed(db, now);
+      });
+
+    await expect(ensureDatabase(path)).rejects.toThrow(/ENOENT/);
+    openGate();
+    expect(await later).toBe("created");
+    expect(hasSeedComplete(path)).toBe(true);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length);
+    expect(readdirSync(dir)).toEqual([DATA_FILE]);
+  });
+
+  it("resets another path: deletes the file and its leftovers, keeps its neighbours, then creates", async () => {
+    const e2e = join(dir, "e2e.db");
+    await ensureDatabase(e2e);
+    await addItem(e2e);
+    const staging = `e2e.db${LEFTOVER_STAGING}`;
+    const leftovers = ["e2e.db-wal", "e2e.db-shm", "e2e.db-journal", staging, `${staging}-journal`];
+    for (const name of leftovers) writeFileSync(join(dir, name), "leftover");
+    const neighbours = ["echoboard.db", "e2e.db.bak"];
+    for (const name of neighbours) writeFileSync(join(dir, name), `neighbour ${name}`);
+
+    expect(await ensureDatabase(e2e, { fresh: true })).toBe("created");
+    expect(readdirSync(dir).sort()).toEqual(["e2e.db", ...neighbours].sort());
+    for (const name of neighbours) expect(readFileSync(join(dir, name), "utf8")).toBe(`neighbour ${name}`);
+    expect(itemCount(e2e)).toBe(SEED_ITEMS.length);
+  });
+});
+
+describe("a reset of the default data file", () => {
+  const DECOY = "decoy data file";
+  // A volume that ignores case finds the temp folder under its upper-cased name too.
+  const IGNORES_CASE = existsSync(tmpdir().toUpperCase());
+  // Each alias is also aimed at the -wal: not the default file itself, so only the real-path compare refuses it.
+  const SIBLINGS = ["", "-wal"];
+  const DEFAULT_FILES = ["echoboard.db", "echoboard.db-wal"];
+
+  beforeEach(() => {
+    mkdirSync(join(dir, ".data", "inner"), { recursive: true });
+    for (const name of DEFAULT_FILES) writeFileSync(join(dir, ".data", name), DECOY);
+    symlinkSync(join(dir, ".data"), join(dir, "alias"));
+    symlinkSync(join(dir, ".data", "inner"), join(dir, "inner-link"));
+    process.chdir(dir);
+  });
+
+  /** The reset of `path` throws before any seed, and the default file and its -wal, read through any link, keep their decoy text. */
+  async function expectRefused(path: string, opts: { root?: string } = {}): Promise<void> {
+    await expect(ensureDatabase(path, { ...opts, fresh: true })).rejects.toThrow(/default data file/);
+    for (const name of DEFAULT_FILES) expect(readFileSync(join(dir, ".data", name), "utf8")).toBe(DECOY);
+    expect(loadSeed).not.toHaveBeenCalled();
+  }
+
+  it.each<[string, (home: string) => string]>([
+    ["as written", () => ".data/echoboard.db"],
+    ["by an absolute path through the temp folder as named", (home) => join(home, ".data", "echoboard.db")],
+    ["through a symlink to its folder", () => "alias/echoboard.db"],
+    ["through a symlink to a folder inside its folder, then ..", () => "inner-link/../echoboard.db"],
+  ])("is refused %s, as is its -wal, and both are untouched", async (_, pathFrom) => {
+    expect(realpathSync(process.cwd())).toBe(realpathSync(dir));
+    expect(resolve("inner-link/..")).toBe(resolve("."));
+
+    for (const sibling of SIBLINGS) await expectRefused(`${pathFrom(dir)}${sibling}`);
+  });
+
+  it.skipIf(!IGNORES_CASE).each([".data/ECHOBOARD.DB", ".DATA/ECHOBOARD.DB"])(
+    "is refused through the case alias %s, as is its -wal, and both are untouched",
+    async (alias) => {
+      expect(existsSync(alias)).toBe(true);
+
+      for (const sibling of SIBLINGS) await expectRefused(`${alias}${sibling}`);
+    },
+  );
+
+  it("is refused at the file the default links to, as is that file's -wal, and both are untouched", async () => {
+    const target = join(dir, "elsewhere.db");
+    writeFileSync(target, DECOY);
+    rmSync(join(dir, ".data", "echoboard.db"));
+    symlinkSync(target, join(dir, ".data", "echoboard.db"));
+    expect(realpathSync(".data/echoboard.db")).toBe(realpathSync(target));
+
+    for (const sibling of SIBLINGS) await expectRefused(`${target}${sibling}`);
+  });
+
+  it("is refused as written while the default file is absent, and makes none", async () => {
+    rmSync(join(dir, ".data", "echoboard.db"));
+
+    await expect(ensureDatabase(".data/echoboard.db", { fresh: true })).rejects.toThrow(/default data file/);
+    expect(existsSync(".data/echoboard.db")).toBe(false);
+    expect(loadSeed).not.toHaveBeenCalled();
+  });
+
+  it("is refused at a hard link to the default file, and that file is untouched", async () => {
+    linkSync(join(dir, ".data", "echoboard.db"), join(dir, "hard.db"));
+    expect(statSync("hard.db").ino).toBe(statSync(".data/echoboard.db").ino);
+
+    await expectRefused("hard.db");
+  });
+
+  it("is refused at a staging copy of the default file, and both are untouched", async () => {
+    const staging = `.data/echoboard.db${LEFTOVER_STAGING}`;
+    writeFileSync(staging, DECOY);
+
+    await expectRefused(staging);
+    expect(readFileSync(staging, "utf8")).toBe(DECOY);
+  });
+
+  it("is refused from another working directory when aimed at the root's default file", async () => {
+    mkdirSync(join(dir, "scripts"));
+    process.chdir(join(dir, "scripts"));
+    expect(resolve(".data/echoboard.db")).not.toBe(resolve("../.data/echoboard.db"));
+
+    await expectRefused("../.data/echoboard.db", { root: dir });
+  });
+});
