@@ -92,6 +92,11 @@ describe("KeywordClassifier", () => {
       labelled(["support", byDefault], ["neutral", byDefault], ["low", byDefault]),
     ],
     [
+      "Late\u0331 again.",
+      null,
+      labelled(["support", byDefault], ["neutral", byDefault], ["low", byDefault]),
+    ],
+    [
       "A big thank-you.",
       null,
       labelled(["support", byDefault], ["positive", words("thank you")], ["low", byDefault]),

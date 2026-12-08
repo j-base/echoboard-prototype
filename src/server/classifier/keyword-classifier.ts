@@ -13,12 +13,13 @@ const NEGATIVE_RATINGS: ReadonlySet<number> = new Set([1, 2]);
 const POSITIVE_RATINGS: ReadonlySet<number> = new Set([4, 5]);
 const BY_DEFAULT: Evidence = { kind: "default" };
 
-// Composing accents first keeps a decomposed accent from splitting a word ("laté" is not "late").
+// Composing accents first, and keeping any mark left uncomposed, stops an accent splitting a word
+// ("laté" is not "late").
 function tokenize(message: string): string[] {
   return message
     .normalize("NFC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .split(" ")
     .filter((token) => token !== "");
 }
