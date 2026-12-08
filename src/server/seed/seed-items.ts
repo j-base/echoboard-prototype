@@ -371,13 +371,16 @@ function arrival(now: Date, item: SeedItem): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - item.daysAgo, hours, minutes);
 }
 
-/** Saves each entry through intake, dated back from `now`, and moves its case where the seed has worked on it. */
+/**
+ * Saves each entry through intake, dated back from `now`, and moves its case where the seed has
+ * worked on it. A case state is skipped where the item opened no case, as another classifier may
+ * label it differently and a classifier swap must not break the setup step.
+ */
 export async function loadSeed(db: Db, now: Date): Promise<void> {
   for (const item of SEED_ITEMS) {
     const result = await intake(db, seedSubmission(item), { now: arrival(now, item) });
     if (result.status !== "saved") throw new Error(`Seed item ${item.seq} was not saved: ${result.status}.`);
-    if (!item.caseState) continue;
-    if (result.caseNumber === null) throw new Error(`Seed item ${item.seq} opened no case to move on.`);
+    if (!item.caseState || result.caseNumber === null) continue;
     const ownerWrite = setCaseOwner(db, result.caseNumber, item.caseState.owner);
     const statusWrite = setCaseStatus(db, result.caseNumber, item.caseState.status);
     if (ownerWrite === "not_found" || statusWrite === "not_found") {

@@ -1,12 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANNELS, STAFF, THEMES } from "@/lib/domain";
 import { addDays, localDay, today } from "@/lib/local-date";
-import type { Evidence } from "@/server/classifier/types";
+import { getClassifier } from "@/server/classifier";
+import type { Classifier, Evidence } from "@/server/classifier/types";
 import type { Db } from "@/server/db/client";
 import { cases, feedbackItems } from "@/server/db/schema";
 import { OPENS_CASE } from "@/server/rules/action-rules";
 import { loadSeed, SEED_ITEMS, type SeedItem } from "@/server/seed/seed-items";
 import { createTestDb } from "./helpers";
+
+vi.mock("@/server/classifier", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/server/classifier")>();
+  return { getClassifier: vi.fn(real.getClassifier) };
+});
+
+afterEach(() => {
+  vi.mocked(getClassifier).mockReset();
+});
 
 const SEED_SIZE = 50;
 const OLDEST_DAYS_AGO = 42;
@@ -102,6 +112,15 @@ const casesOf = (db: Db) =>
     .all();
 const clockTime = (d: Date) => d.toTimeString().slice(0, "HH:MM".length);
 
+// Positive with low urgency, which the action rules answer with a thank-you, never a case.
+const OPENS_NO_CASE: Classifier = {
+  classify: async () => ({
+    theme: { value: "support", evidence: { kind: "default" } },
+    sentiment: { value: "positive", evidence: { kind: "default" } },
+    urgency: { value: "low", evidence: { kind: "default" } },
+  }),
+};
+
 describe("loadSeed", () => {
   it("loads every entry dated back from the start, with its labels and case state", async () => {
     const db = await seeded(START);
@@ -143,6 +162,15 @@ describe("loadSeed", () => {
         owner: s.caseState?.owner ?? null,
       })),
     );
+  });
+
+  it("loads every entry under a classifier that opens no case, moving no case", async () => {
+    vi.mocked(getClassifier).mockReturnValue(OPENS_NO_CASE);
+    expect(count((i) => i.caseState !== undefined)).toBeGreaterThan(0);
+
+    const db = await seeded(START);
+    expect(itemsOf(db).map((i) => i.action)).toEqual(Array(SEED_SIZE).fill("thank_you"));
+    expect(casesOf(db)).toEqual([]);
   });
 
   it("loads the same seed 10 days later across a clock change, arriving 10 calendar days on", async () => {
