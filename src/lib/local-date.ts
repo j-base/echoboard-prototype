@@ -1,4 +1,4 @@
-/** A calendar day in the server's time zone, written YYYY-MM-DD so it sorts and compares as text. */
+/** A calendar day in the server's time zone as YYYY-MM-DD, which sorts and compares as text up to year 9999. */
 export type LocalDate = string;
 
 function twoDigits(n: number): string {
@@ -23,6 +23,18 @@ export function startOfDay(day: LocalDate): Date {
 export function addDays(day: LocalDate, n: number): LocalDate {
   const [year, month, date] = parts(day);
   return localDay(new Date(year, month - 1, date + n));
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function utcDay(day: LocalDate): number {
+  const [year, month, date] = parts(day);
+  return Date.UTC(year, month - 1, date);
+}
+
+// Counted in UTC, where every day is 24 hours, so a clock change between the dates cannot shift the count.
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  return (utcDay(to) - utcDay(from)) / MS_PER_DAY;
 }
 
 export function today(now: Date = new Date()): LocalDate {

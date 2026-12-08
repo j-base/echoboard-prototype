@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addDays, localDay, startOfDay, today } from "@/lib/local-date";
+import { addDays, daysBetween, localDay, startOfDay, today } from "@/lib/local-date";
 
 describe("local days", () => {
   beforeAll(() => {
@@ -20,6 +20,14 @@ describe("local days", () => {
 
     expect(result).toBe(expected);
     expect([localDay(start), start.getHours(), start.getMinutes()]).toEqual([expected, 0, 0]);
+  });
+
+  it.each([
+    ["2026-03-07", "2026-03-09", 2],
+    ["2028-02-28", "2028-03-01", 2],
+    ["9998-12-30", "9999-12-31", 366],
+  ])("counts the whole days from %s to %s as %i", (from, to, days) => {
+    expect(daysBetween(from, to)).toBe(days);
   });
 
   it("reads the local calendar day of an evening instant, not its UTC day", () => {
