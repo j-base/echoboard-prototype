@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["better-sqlite3"],
   // The dev badge is the framework's own mark; the demo shows only Echoboard's.
   devIndicators: false,
+  // `next dev` would otherwise write an AGENTS.md into the checkout on every start.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;

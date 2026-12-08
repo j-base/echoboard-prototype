@@ -49,6 +49,16 @@ export async function readCount(count: Locator, attribute?: string): Promise<num
   return Number(text);
 }
 
+/** The parts of a case view that the specs read and drive. */
+export function caseView(page: Page) {
+  return {
+    currentStage: page.getByRole("list", { name: "Case stage" }).locator('[aria-current="step"]'),
+    owner: page.locator('dt:text-is("Owner") + dd'),
+    ownerChoice: page.getByRole("combobox", { name: "Owner" }),
+    moves: page.getByRole("button", { name: /^Move to / }),
+  };
+}
+
 /** Digits only, so a message carrying it matches no classifier keyword. */
 export function uniqueTag(): string {
   tagCount += 1;

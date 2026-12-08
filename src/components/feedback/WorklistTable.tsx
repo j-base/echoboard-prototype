@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LabelBadges } from "@/components/decision/LabelBadges";
 import { DataTable } from "@/components/ui/DataTable";
+import ui from "@/components/ui/ui.module.css";
 import { ACTION_LABELS } from "@/lib/domain";
 import {
   caseHref,
@@ -20,10 +21,10 @@ export function WorklistTable({ rows }: { rows: readonly WorklistRow[] }) {
     <DataTable label="Feedback items, newest first" columns={COLUMNS}>
       {rows.map((row) => (
         <tr key={row.number} data-item={row.number}>
-          <td className={styles.nowrap}>
+          <td className={ui.nowrap}>
             <time dateTime={row.arrivedAt.toISOString()}>{formatArrival(row.arrivedAt)}</time>
           </td>
-          <td className={styles.nowrap}>
+          <td className={ui.nowrap}>
             <Link href={itemHref(row.number)}>{formatItemNumber(row.number)}</Link>
           </td>
           <td>{row.customerName}</td>
@@ -33,7 +34,7 @@ export function WorklistTable({ rows }: { rows: readonly WorklistRow[] }) {
           </td>
           <td className={styles.action}>{ACTION_LABELS[row.action]}</td>
           <td className={styles.reason}>{row.actionReason}</td>
-          <td className={styles.nowrap}>
+          <td className={ui.nowrap}>
             {row.caseNumber === null ? (
               "None"
             ) : (

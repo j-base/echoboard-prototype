@@ -7,7 +7,6 @@ import ui from "@/components/ui/ui.module.css";
 import { CHANNEL_LABELS } from "@/lib/domain";
 import { caseHref, formatArrival, formatCaseNumber, formatItemNumber } from "@/lib/format";
 import type { ItemDetail } from "@/server/queries/worklist";
-import styles from "./feedback.module.css";
 
 const NOT_GIVEN = "Not given";
 
@@ -15,7 +14,7 @@ export function ItemView({ item }: { item: ItemDetail }) {
   return (
     <div className={ui.viewGrid}>
       <Card title="Summary">
-        <dl className={styles.facts}>
+        <dl className={ui.facts}>
           <dt>Item</dt>
           <dd>{formatItemNumber(item.number)}</dd>
           <dt>Arrived</dt>
@@ -36,17 +35,17 @@ export function ItemView({ item }: { item: ItemDetail }) {
           </dd>
         </dl>
       </Card>
-      <div className={styles.column}>
+      <div className={ui.column}>
         <Card>
           <ActionReason action={item.action} reason={item.actionReason} />
         </Card>
         <Card title="Message">
-          <p className={styles.message}>{item.message}</p>
+          <p className={ui.message}>{item.message}</p>
         </Card>
       </div>
-      <div className={styles.column}>
+      <div className={ui.column}>
         <Card title="Case">
-          <p className={styles.plain}>
+          <p className={ui.plain}>
             {item.caseNumber === null ? (
               "None"
             ) : (

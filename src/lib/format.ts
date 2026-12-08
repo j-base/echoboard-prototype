@@ -15,6 +15,7 @@ export const formatItemNumber = (n: number): string => `F-${n}`;
 export const formatCaseNumber = (n: number): string => `C-${n}`;
 export const itemHref = (n: number): string => `/feedback/${n}`;
 export const caseHref = (n: number): string => `/cases/${n}`;
+export const formatOwner = (owner: string | null): string => owner ?? "Unassigned";
 
 export function parseRouteNumber(segment: string): number | null {
   return ROUTE_NUMBER.test(segment) ? Number(segment) : null;
