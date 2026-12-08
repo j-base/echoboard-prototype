@@ -19,11 +19,19 @@ const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"] as const;
 
 const isPresent = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
+const MOVE_ASIDE = "Move it aside, with any -wal, -shm or -journal file next to it, to start a new one.";
+
 const unusable = (path: string, reason: string) =>
-  new Error(
-    `The data file ${path} ${reason}; it was left as it is. ` +
-      "Move it aside, with any -wal, -shm or -journal file next to it, to start a new one.",
-  );
+  new Error(`The data file ${path} ${reason}; it was left as it is. ${MOVE_ASIDE}`);
+
+// Migrate wraps the database's error in one whose message is the raw query text.
+function causeMessage(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+// Upper-casing first also folds the long s (U+017F), which a volume that ignores case reads as s.
+const foldCase = (path: string) => path.toUpperCase().toLowerCase();
 
 /**
  * The real path of the raw path's nearest existing entry, then the rest as written. Resolving
@@ -49,10 +57,12 @@ function sameFile(a: string, b: string): boolean {
 // The default is relative to the working directory, which npm sets to the repo root; run from
 // anywhere else, that names another file, so the root's own default is refused as well. Its -wal,
 // -shm, -journal and staging copies are refused too, as a reset deletes what it is aimed at.
+// Compared without case, as no real path settles the case of an absent file; on a volume that
+// heeds case this also refuses a different file whose name differs only in case, the safe side.
 function isDefaultFile(path: string, root: string): boolean {
-  const target = realPath(path);
+  const target = foldCase(realPath(path));
   return [DEFAULT_DB_PATH, join(root, DEFAULT_DB_PATH)].some((candidate) => {
-    const file = realPath(candidate);
+    const file = foldCase(realPath(candidate));
     return (
       target === file ||
       SIDECAR_SUFFIXES.some((suffix) => target === `${file}${suffix}`) ||
@@ -78,6 +88,46 @@ function inspect(path: string): SetupOutcome {
     throw unusable(path, `could not be read (${cause instanceof Error ? cause.message : String(cause)})`);
   }
   if (!complete) throw unusable(path, "has no seed_complete row, so it is not a finished data file");
+  return "kept";
+}
+
+// Returns the tables holding a row that points at a missing row once migrated.
+function migrateKept(path: string): string[] {
+  const db = openDatabase(path, { create: false, journal: "wal" });
+  try {
+    // Off before migrate's BEGIN: inside it, a table rebuild's own PRAGMA foreign_keys=OFF does
+    // nothing, and the rebuild's DROP TABLE would fail on a file with cases.
+    db.$client.pragma("foreign_keys = OFF");
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    const broken = db.$client.pragma("foreign_key_check") as { table: string }[];
+    return [...new Set(broken.map((row) => row.table))];
+  } finally {
+    db.$client.close();
+  }
+}
+
+// A finished file kept from an earlier start may predate a migration added since; the app never
+// migrates, so this is its one chance. Only after inspect, so a file it refuses is never written.
+function upgrade(path: string): SetupOutcome {
+  let broken: string[];
+  try {
+    broken = migrateKept(path);
+  } catch {
+    // Migrate reads the last applied migration before its BEGIN, so an overlapping start can apply
+    // it first and fail this attempt; the retry then finds nothing pending. Each attempt rolls back.
+    try {
+      broken = migrateKept(path);
+    } catch (cause) {
+      throw unusable(path, `could not be brought up to the latest migration (${causeMessage(cause)})`);
+    }
+  }
+  if (broken.length > 0) {
+    // The check runs after migrate's COMMIT, so any migration it applied stays.
+    throw new Error(
+      `The data file ${path} has rows in ${broken.join(", ")} that point at missing rows; ` +
+        `any migration applied to it just now was kept. ${MOVE_ASIDE}`,
+    );
+  }
   return "kept";
 }
 
@@ -112,10 +162,10 @@ async function create(path: string, now: Date): Promise<SetupOutcome> {
 }
 
 /**
- * Keeps a finished data file, or makes one: migrated, seeded and marked finished under a staging
- * name, then published. Without `fresh`, a file it did not finish is never deleted; `fresh`
- * deletes the file first, and refuses the default one, named from the working directory or from
- * `root` (the repo root unless given). Called only by the setup step.
+ * Keeps a finished data file, brought up to the latest migration, or makes one: migrated, seeded
+ * and marked finished under a staging name, then published. Without `fresh`, a file it did not
+ * finish is never deleted; `fresh` deletes the file first, and refuses the default one, named from
+ * the working directory or from `root` (the repo root unless given). Called only by the setup step.
  */
 export async function ensureDatabase(
   path: string,
@@ -128,7 +178,8 @@ export async function ensureDatabase(
     rmSync(path, { force: true });
     removeLeftovers(path);
   } else if (isPresent(path)) {
-    return inspect(path);
+    inspect(path);
+    return upgrade(path);
   } else {
     // No await since the absence check, so the gap in which another start could publish a file
     // here, whose -wal this would then remove, stays a few system calls wide.

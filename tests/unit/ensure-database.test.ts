@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { hasSeedComplete, openDatabase } from "@/server/db/client";
 import { META_KEYS, meta } from "@/server/db/schema";
 import { intake } from "@/server/intake/intake";
@@ -47,6 +47,7 @@ const SPILL_ROWS = 50;
 const SPILL_ROW_BYTES = 1000;
 // A staging copy's name as a start that crashed would leave it.
 const LEFTOVER_STAGING = ".seeding-0123456789ab";
+const ITEM_GUARDS = ["feedback_items_no_delete", "feedback_items_no_update"];
 
 let dir: string;
 
@@ -68,10 +69,34 @@ function migratedFile(path: string, complete = false): void {
   db.$client.close();
 }
 
-function itemCount(path: string): number {
+function countRows(path: string, table: string): number {
   const client = new Database(path, { readonly: true, fileMustExist: true });
   try {
-    return (client.prepare("SELECT count(*) AS n FROM feedback_items").get() as { n: number }).n;
+    return (client.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+  } finally {
+    client.close();
+  }
+}
+
+const itemCount = (path: string) => countRows(path, "feedback_items");
+
+/** Marks a finished file's latest migration unapplied, dropping the item guards it made unless `keepGuards`. */
+function forgetLatestMigration(path: string, keepGuards = false): void {
+  const client = new Database(path, { fileMustExist: true });
+  try {
+    if (!keepGuards) client.exec("DROP TRIGGER feedback_items_no_update; DROP TRIGGER feedback_items_no_delete");
+    const latest = "DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)";
+    expect(client.prepare(latest).run().changes).toBe(1);
+  } finally {
+    client.close();
+  }
+}
+
+function itemGuards(path: string): string[] {
+  const client = new Database(path, { readonly: true, fileMustExist: true });
+  try {
+    const rows = client.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
+    return (rows as { name: string }[]).map((row) => row.name);
   } finally {
     client.close();
   }
@@ -138,6 +163,67 @@ describe("ensureDatabase", () => {
 
     expect(await ensureDatabase(path)).toBe("kept");
     expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+    expect(loadSeed).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings a kept file up to the latest migration, keeping its items", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    await addItem(path);
+    forgetLatestMigration(path);
+    expect(itemGuards(path)).toEqual([]);
+
+    expect(await ensureDatabase(path)).toBe("kept");
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+  });
+
+  it("keeps a file whose pending migration an overlapping start applied after this one looked", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    forgetLatestMigration(path);
+    const prepare = Database.prototype.prepare;
+    let overtaken = false;
+    // The other start migrates after this one read the last applied migration, before its BEGIN.
+    const spy = vi.spyOn(Database.prototype, "prepare").mockImplementation(function (this: Database.Database, source) {
+      if (source === "BEGIN" && !overtaken) {
+        overtaken = true;
+        const other = openDatabase(path, { create: false, journal: "wal" });
+        migrate(other, { migrationsFolder: MIGRATIONS_FOLDER });
+        other.$client.close();
+      }
+      return prepare.call(this, source);
+    });
+    onTestFinished(() => spy.mockRestore());
+
+    expect(await ensureDatabase(path)).toBe("kept");
+    expect(overtaken).toBe(true);
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+    expect(countRows(path, "__drizzle_migrations")).toBe(readdirSync(MIGRATIONS_FOLDER).filter((name) => name.endsWith(".sql")).length);
+  });
+
+  it("refuses a kept file whose upgrade fails, naming it and the cause, its migration rolled back", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    // The guards stay, so applying the latest migration again fails on every attempt.
+    forgetLatestMigration(path, true);
+    const applied = countRows(path, "__drizzle_migrations");
+
+    await expect(ensureDatabase(path)).rejects.toThrow(
+      `The data file ${path} could not be brought up to the latest migration (trigger feedback_items_no_update already exists); it was left as it is.`,
+    );
+    expect(countRows(path, "__drizzle_migrations")).toBe(applied);
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length);
+  });
+
+  it("refuses a kept file holding a case whose item is missing, naming it, and loads nothing", async () => {
+    expect(await ensureDatabase(path)).toBe("created");
+    const client = new Database(path, { fileMustExist: true });
+    client.pragma("foreign_keys = OFF");
+    client.exec("INSERT INTO cases (number, item_number) SELECT max(number) + 1, -1 FROM cases");
+    client.close();
+    const cases = countRows(path, "cases");
+
+    await expect(ensureDatabase(path)).rejects.toThrow(`The data file ${path} has rows in cases that point at missing rows`);
+    expect(countRows(path, "cases")).toBe(cases);
     expect(loadSeed).toHaveBeenCalledTimes(1);
   });
 
@@ -348,6 +434,20 @@ describe("a reset of the default data file", () => {
 
     await expect(ensureDatabase(".data/echoboard.db", { fresh: true })).rejects.toThrow(/default data file/);
     expect(existsSync(".data/echoboard.db")).toBe(false);
+    expect(loadSeed).not.toHaveBeenCalled();
+  });
+
+  it("is refused through a case alias while the default file is absent, as are its sidecars and staging copy", async () => {
+    rmSync(join(dir, ".data", "echoboard.db"));
+
+    // A volume that ignores case also reads the long s (U+017F) as s, which lower-casing alone keeps.
+    const longS = ["-\u017fhm", LEFTOVER_STAGING.replace("s", "\u017f")];
+    for (const sibling of ["", "-wal", LEFTOVER_STAGING, ...longS]) {
+      const alias = join(dir, `.data/ECHOBOARD.db${sibling}`);
+      await expect(ensureDatabase(alias, { fresh: true, root: dir })).rejects.toThrow(/default data file/);
+    }
+    expect(readdirSync(join(dir, ".data")).sort()).toEqual(["echoboard.db-wal", "inner"]);
+    expect(readFileSync(join(dir, ".data", "echoboard.db-wal"), "utf8")).toBe(DECOY);
     expect(loadSeed).not.toHaveBeenCalled();
   });
 
