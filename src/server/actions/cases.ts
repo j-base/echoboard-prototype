@@ -2,22 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { CASE_STATUSES, STAFF } from "@/lib/domain";
+import { parseRouteNumber } from "@/lib/format";
 import { requireAnalyst } from "@/server/auth/session";
 import { setCaseOwner, setCaseStatus } from "@/server/db/case-writes";
 import { getDb } from "@/server/db/client";
 
 export type CaseChangeState = { status: "idle" } | { status: "error"; message: string };
 
-// A plain positive whole number; nine digits at most keeps every accepted number inside a signed 32-bit integer.
-const CASE_NUMBER_FORM = /^[1-9][0-9]{0,8}$/;
 const REFUSED: CaseChangeState = {
   status: "error",
   message: "That change could not be made. Reload the page and try again.",
 };
 
+// Parsed the way an item or case address is, so a form's "01" never reaches case 1.
 function caseNumberOf(form: FormData): number | null {
   const value = form.get("caseNumber");
-  return typeof value === "string" && CASE_NUMBER_FORM.test(value) ? Number(value) : null;
+  return typeof value === "string" ? parseRouteNumber(value) : null;
 }
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>

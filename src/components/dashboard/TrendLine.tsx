@@ -1,4 +1,5 @@
-import { startOfDay, type LocalDate } from "@/lib/local-date";
+import { formatDay, formatShortDay } from "@/lib/format";
+import type { LocalDate } from "@/lib/local-date";
 import type { DashboardCounts } from "@/server/queries/dashboard";
 import styles from "./dashboard.module.css";
 
@@ -12,9 +13,6 @@ const POINT_RADIUS = 3;
 const LABEL_GAP = 8;
 // A label within this share of the width from either end runs inward, away from the edge.
 const EDGE_SHARE = 0.2;
-
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const LONG_DAY = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
 type Point = { day: LocalDate; count: number; x: number; y: number };
 type Anchor = "start" | "middle" | "end";
@@ -44,8 +42,7 @@ function anchorAt(x: number): Anchor {
   return "middle";
 }
 
-const dayAndCount = ({ day, count }: Point) => `${SHORT_DAY.format(startOfDay(day))}: ${count}`;
-const longDay = (day: LocalDate) => LONG_DAY.format(startOfDay(day));
+const dayAndCount = ({ day, count }: Point) => `${formatShortDay(day)}: ${count}`;
 
 export function TrendLine({ daily }: { daily: DashboardCounts["daily"] }) {
   const points = plot(daily);
@@ -54,8 +51,8 @@ export function TrendLine({ daily }: { daily: DashboardCounts["daily"] }) {
   const peakAt = peakIndex(points);
   const peak = points[peakAt];
   const summary =
-    `Items per day from ${longDay(points[0].day)} to ${longDay(points[last].day)}, ` +
-    `the most ${peak.count} on ${longDay(peak.day)}`;
+    `Items per day from ${formatDay(points[0].day)} to ${formatDay(points[last].day)}, ` +
+    `the most ${peak.count} on ${formatDay(peak.day)}`;
 
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={summary} className={styles.trend}>

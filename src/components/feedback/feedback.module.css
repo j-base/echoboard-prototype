@@ -1,0 +1,52 @@
+.nowrap {
+  white-space: nowrap;
+}
+
+.messageStart {
+  min-width: 240px;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  font-weight: 600;
+}
+
+.reason {
+  min-width: 200px;
+  color: var(--eb-muted);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--eb-muted);
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Line breaks the customer typed stay as they wrote them. */
+.message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plain {
+  margin: 0;
+}

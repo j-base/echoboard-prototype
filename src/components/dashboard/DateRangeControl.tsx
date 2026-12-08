@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import ui from "@/components/ui/ui.module.css";
-import { startOfDay, type LocalDate } from "@/lib/local-date";
+import { formatDay } from "@/lib/format";
+import type { LocalDate } from "@/lib/local-date";
 import type { DateRange, RangeChoice } from "@/server/queries/date-range";
 import styles from "./dashboard.module.css";
 
@@ -12,10 +13,8 @@ const RANGE_LABELS: Readonly<Record<RangeChoice, string>> = {
   custom: "Chosen dates",
 };
 
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
-
 function ShownDay({ day }: { day: LocalDate }) {
-  return <time dateTime={day}>{DAY_FORMAT.format(startOfDay(day))}</time>;
+  return <time dateTime={day}>{formatDay(day)}</time>;
 }
 
 type DateRangeControlProps = {
