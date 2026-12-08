@@ -19,6 +19,9 @@ const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"] as const;
 
 const isPresent = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
+// The triggers drizzle/0001_item_guard.sql puts on feedback_items, which no change or delete passes.
+const ITEM_GUARDS = ["feedback_items_no_delete", "feedback_items_no_update"] as const;
+
 const MOVE_ASIDE = "Move it aside, with any -wal, -shm or -journal file next to it, to start a new one.";
 
 const unusable = (path: string, reason: string) =>
@@ -102,8 +105,9 @@ function migrateKept(db: Db, path: string, migrationsFolder: string): void {
   } catch {
     // Migrate reads the last applied migration before its BEGIN, so an overlapping start can apply
     // it first and fail this attempt; the retry then finds nothing pending. Each attempt rolls back.
-    // This holds only while each migration fails when run twice, as DDL does: a data UPDATE or
-    // INSERT would apply twice.
+    // This holds only while each migration fails, or changes nothing, when run twice: plain CREATE
+    // fails, and a drizzle-kit table rebuild runs again and records itself twice but copies rows
+    // unchanged; a data UPDATE or INSERT would apply twice.
     try {
       migrate(db, { migrationsFolder });
     } catch (cause) {
@@ -131,6 +135,16 @@ function brokenTables(db: Db, path: string): string[] {
   return [...new Set(broken.map((row) => row.table))];
 }
 
+// Rebuilding a table drops its triggers, and drizzle-kit's generated rebuild does not make them
+// again, so a migration can silently lift the guards that keep feedback items as they arrived.
+function missingItemGuards(db: Db): string[] {
+  const rows = db.$client
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'feedback_items'")
+    .all() as { name: string }[];
+  const present = new Set(rows.map((row) => row.name));
+  return ITEM_GUARDS.filter((guard) => !present.has(guard));
+}
+
 // A finished file kept from an earlier start may predate a migration added since; the app never
 // migrates, so this is its one chance. Only after inspect, so a file it refuses is never written.
 function upgrade(path: string, migrationsFolder: string): SetupOutcome {
@@ -146,12 +160,14 @@ function upgrade(path: string, migrationsFolder: string): SetupOutcome {
     );
   }
   let broken: string[];
+  let missing: string[];
   try {
     // Off before migrate's BEGIN: inside it, a table rebuild's own PRAGMA foreign_keys=OFF does
     // nothing, and the rebuild's DROP TABLE would fail on a file with cases.
     db.$client.pragma("foreign_keys = OFF");
     migrateKept(db, path, migrationsFolder);
     broken = brokenTables(db, path);
+    missing = missingItemGuards(db);
   } finally {
     db.$client.close();
   }
@@ -159,6 +175,12 @@ function upgrade(path: string, migrationsFolder: string): SetupOutcome {
     throw new Error(
       `The data file ${path} has rows in ${broken.join(", ")} that point at missing rows; ` +
         `any migration applied to it just now was kept. ${MOVE_ASIDE}`,
+    );
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `The data file ${path} has lost its item guards (${missing.join(", ")}) that stop feedback items being ` +
+        `changed or deleted; any migration applied to it just now was kept. ${MOVE_ASIDE}`,
     );
   }
   return "kept";
@@ -196,11 +218,11 @@ async function create(path: string, now: Date, migrationsFolder: string): Promis
 
 /**
  * Keeps a finished data file, brought up to the latest migration (refusing one whose migration
- * fails, which it rolls back, or whose rows point at missing rows), or makes one: migrated, seeded
- * and marked finished under a staging name, then published. Without `fresh`, a file it did not
- * finish is never deleted; `fresh` deletes the file first, and refuses the default one, named from
- * the working directory or from `root` (the repo root unless given). `migrationsFolder` (the
- * repo's own unless given) is for tests. Called only by the setup step.
+ * fails, which it rolls back, whose rows point at missing rows, or that has lost its item guards),
+ * or makes one: migrated, seeded and marked finished under a staging name, then published. Without
+ * `fresh`, a file it did not finish is never deleted; `fresh` deletes the file first, and refuses
+ * the default one, named from the working directory or from `root` (the repo root unless given).
+ * `migrationsFolder` (the repo's own unless given) is for tests. Called only by the setup step.
  */
 export async function ensureDatabase(
   path: string,

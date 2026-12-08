@@ -104,10 +104,11 @@ function itemGuards(path: string): string[] {
 }
 
 /**
- * The real migrations plus one rebuilding feedback_items as drizzle-kit does: a new table, the rows
- * copied, the old table dropped, the new one renamed, its indexes and triggers made again.
+ * The real migrations plus one rebuilding feedback_items as drizzle-kit does (a new table, the rows copied, the old
+ * table dropped, the new one renamed, its indexes made again), and its triggers too unless `guards` is false, which
+ * drizzle-kit does not do: a generated rebuild of feedback_items must re-add the item guards by hand.
  */
-function migrationsWithItemRebuild(path: string): string {
+function migrationsWithItemRebuild(path: string, { guards = true } = {}): string {
   const folder = join(dir, "migrations");
   cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
   const client = new Database(path, { readonly: true, fileMustExist: true });
@@ -124,7 +125,7 @@ function migrationsWithItemRebuild(path: string): string {
       "DROP TABLE `feedback_items`",
       "ALTER TABLE `__new_feedback_items` RENAME TO `feedback_items`",
       "PRAGMA foreign_keys=ON",
-      ...schemaRows.filter((row) => row.type !== "table").map((row) => row.sql),
+      ...schemaRows.filter((row) => row.type !== "table" && (guards || row.type !== "trigger")).map((row) => row.sql),
     ];
   } finally {
     client.close();
@@ -250,6 +251,47 @@ describe("ensureDatabase", () => {
     expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
     expect(countRows(path, "cases")).toBe(cases);
     expect(itemGuards(path)).toEqual(ITEM_GUARDS);
+  });
+
+  it.each<[string, (path: string) => string, string[]]>([
+    [
+      "a migration that rebuilds the items table without them",
+      (path) => {
+        const folder = migrationsWithItemRebuild(path, { guards: false });
+        const rebuild = readFileSync(join(folder, "9999_item_rebuild.sql"), "utf8");
+        expect(rebuild).toContain("DROP TABLE `feedback_items`");
+        expect(rebuild).not.toContain("TRIGGER");
+        return folder;
+      },
+      ITEM_GUARDS,
+    ],
+    ...ITEM_GUARDS.map((guard): [string, (path: string) => string, string[]] => [
+      `${guard} dropped, with no migration pending`,
+      (path) => {
+        const client = new Database(path, { fileMustExist: true });
+        client.exec(`DROP TRIGGER ${guard}`);
+        client.close();
+        return MIGRATIONS_FOLDER;
+      },
+      [guard],
+    ]),
+  ])("refuses a kept file that lost item guards through %s, naming it and them, keeping its rows and migrations", async (_, make, missing) => {
+    expect(await ensureDatabase(path)).toBe("created");
+    await addItem(path);
+    const cases = countRows(path, "cases");
+    const folder = make(path);
+
+    await expect(ensureDatabase(path, { migrationsFolder: folder })).rejects.toThrow(
+      new Error(
+        `The data file ${path} has lost its item guards (${missing.join(", ")}) that stop feedback items being changed or deleted; ` +
+          "any migration applied to it just now was kept. Move it aside, with any -wal, -shm or -journal file next to it, to start a new one.",
+      ),
+    );
+    expect(existsSync(path)).toBe(true);
+    expect(countRows(path, "__drizzle_migrations")).toBe(readdirSync(folder).filter((name) => name.endsWith(".sql")).length);
+    expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+    expect(countRows(path, "cases")).toBe(cases);
+    expect(itemGuards(path)).toEqual(ITEM_GUARDS.filter((guard) => !missing.includes(guard)));
   });
 
   it("refuses a kept file whose upgrade fails, naming it and the cause, its migration rolled back", async () => {
