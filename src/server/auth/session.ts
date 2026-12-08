@@ -9,7 +9,9 @@ import { getDb } from "@/server/db/client";
 export type Analyst = { name: StaffName };
 
 const SESSION_COOKIE = "echoboard_session";
-// Not secure, as the app serves plain http on loopback; no maxAge, so it ends with the browser.
+// Not secure, as the app serves plain http on loopback. No maxAge, so the cookie ends with the
+// browser; the session row it names has no age limit and goes only on a sign-out or a login sent
+// with this cookie.
 const COOKIE_OPTIONS = { httpOnly: true, sameSite: "lax", path: "/", secure: false } as const;
 
 // Keyed by the token, so a cookie set or cleared earlier in the request is never answered stale.
