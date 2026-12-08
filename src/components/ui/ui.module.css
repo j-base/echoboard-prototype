@@ -1,0 +1,284 @@
+.card {
+  background: var(--eb-card);
+  border: 1px solid var(--eb-border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.cardTitle {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--eb-accent);
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--eb-accent);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--eb-accent);
+  color: var(--eb-card);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--eb-accent-hover);
+  border-color: var(--eb-accent-hover);
+}
+
+.secondary {
+  background: var(--eb-card);
+  color: var(--eb-accent);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--eb-accent-hover);
+  color: var(--eb-accent-hover);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.green {
+  background: var(--eb-green-bg);
+  color: var(--eb-green-text);
+}
+
+.rose {
+  background: var(--eb-rose-bg);
+  color: var(--eb-rose-text);
+}
+
+.amber {
+  background: var(--eb-amber-bg);
+  color: var(--eb-amber-text);
+}
+
+.slate {
+  background: var(--eb-slate-bg);
+  color: var(--eb-slate-text);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--eb-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--eb-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tbody tr:nth-child(even) {
+  background: var(--eb-canvas);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--eb-card);
+  border-bottom: 1px solid var(--eb-border);
+  color: var(--eb-text);
+}
+
+.publicMain {
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.publicCard {
+  width: 100%;
+  max-width: 640px;
+}
+
+.pageTitle {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--eb-muted);
+}
+
+.banner {
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--eb-rose-text);
+  border-radius: 8px;
+  background: var(--eb-rose-bg);
+  color: var(--eb-rose-text);
+  font-weight: 600;
+}
+
+.banner:focus {
+  outline: 2px solid var(--eb-rose-text);
+  outline-offset: 2px;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  padding: 0;
+  font-weight: 600;
+}
+
+.required {
+  color: var(--eb-rose-text);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  border: 1px solid var(--eb-border);
+  border-radius: 6px;
+  background: var(--eb-card);
+  color: var(--eb-text);
+}
+
+.input,
+.select {
+  height: 32px;
+  padding: 0 8px;
+}
+
+.textarea {
+  min-height: 128px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: 2px solid var(--eb-accent);
+  outline-offset: 1px;
+  border-color: var(--eb-accent);
+}
+
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--eb-rose-text);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--eb-accent);
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--eb-rose-text);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmation {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+
+.viewGrid {
+  display: grid;
+  grid-template-columns: minmax(240px, 280px) 1fr minmax(260px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (width < 1000px) {
+  .viewGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (width < 600px) {
+  .fieldRow {
+    grid-template-columns: 1fr;
+  }
+}

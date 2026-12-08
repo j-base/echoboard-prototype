@@ -31,6 +31,7 @@ export type Channel = (typeof CHANNELS)[number];
 
 export const LOWEST_RATING = 1;
 export const HIGHEST_RATING = 5;
+export const MAX_MESSAGE_LENGTH = 2000;
 
 export const STAFF = ["Maya Chen", "Ravi Menon", "Claire Dubois", "Jonas Berg"] as const;
 export type StaffName = (typeof STAFF)[number];

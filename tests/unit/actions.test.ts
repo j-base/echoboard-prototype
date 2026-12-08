@@ -52,14 +52,15 @@ const IDLE = { status: "idle" } as const;
 const CHANGE_REFUSED = "That change could not be made. Reload the page and try again.";
 // 32 random bytes give a token of the right shape, so its refusal comes from the signature check, not the shape check.
 const MADE_UP_TOKEN = `${randomBytes(32).toString("base64url")}.${randomBytes(32).toString("base64url")}`;
-const FEEDBACK = {
-  submissionId: "5c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+const FEEDBACK_VALUES = {
   message: "My order arrived early. Thank you!",
   name: "Lena Brandt",
   email: "lena@example.com",
   rating: "5",
   channel: "web",
 };
+const FEEDBACK = { submissionId: "5c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", ...FEEDBACK_VALUES };
+const FAILED = { status: "failed", values: FEEDBACK_VALUES };
 
 type CaseAction = (prev: CaseChangeState, form: FormData) => Promise<CaseChangeState>;
 
@@ -141,15 +142,15 @@ describe("submitFeedback", () => {
       return form(FEEDBACK);
     }],
     ["only the submission id, which no field shows, is refused", () => form({ ...FEEDBACK, submissionId: "resend-1" })],
-  ])("answers { status: 'failed' } when %s", async (_, make) => {
-    expect(await submitFeedback(IDLE, make())).toStrictEqual({ status: "failed" });
+  ])("answers { status: 'failed' } with the values as typed when %s", async (_, make) => {
+    expect(await submitFeedback(IDLE, make())).toStrictEqual(FAILED);
   });
 
-  it("answers { status: 'failed' } when intake throws, and logs the cause on the server", async () => {
+  it("answers { status: 'failed' } with the values as typed when intake throws, and logs the cause on the server", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     db.$client.close();
 
-    expect(await submitFeedback(IDLE, form(FEEDBACK))).toStrictEqual({ status: "failed" });
+    expect(await submitFeedback(IDLE, form(FEEDBACK))).toStrictEqual(FAILED);
     expect(logged).toHaveBeenCalledWith("Saving feedback failed:", expect.any(Error));
   });
 });

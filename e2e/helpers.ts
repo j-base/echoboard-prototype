@@ -1,0 +1,45 @@
+import type { Page } from "@playwright/test";
+import { DEMO_PASSWORD, DEMO_USERNAME } from "@/server/auth/demo-account";
+
+export type FeedbackFields = {
+  message: string;
+  name?: string;
+  email?: string;
+  rating?: number;
+  channel?: string;
+};
+
+const CUSTOMER = { name: "Tom Okafor", email: "tom@example.com" };
+
+let tagCount = 0;
+
+/** Waits for the dashboard, so the caller's next step starts signed in. */
+export async function logIn(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByRole("textbox", { name: "User name" }).fill(DEMO_USERNAME);
+  await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL(/\/dashboard(\?|$)/);
+}
+
+/** Starts from a fresh form, so each call sends a new submission id. */
+export async function fillForm(page: Page, fields: FeedbackFields): Promise<void> {
+  const { message, name, email, rating, channel } = { ...CUSTOMER, ...fields };
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(email);
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill(message);
+  if (rating !== undefined) await page.getByRole("radio", { name: String(rating), exact: true }).check();
+  if (channel !== undefined) await page.getByRole("combobox", { name: "Channel" }).selectOption(channel);
+}
+
+export async function submit(page: Page, fields: FeedbackFields): Promise<void> {
+  await fillForm(page, fields);
+  await page.getByRole("button", { name: "Send feedback" }).click();
+}
+
+/** Digits only, so a message carrying it matches no classifier keyword. */
+export function uniqueTag(): string {
+  tagCount += 1;
+  return `${Date.now()}${tagCount}`;
+}

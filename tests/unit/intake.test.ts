@@ -141,6 +141,16 @@ describe("intake", () => {
     }
   });
 
+  it("counts a CR LF line break as one character and stores it as LF", async () => {
+    const db = createTestDb();
+    const sent = `${"a".repeat(995)}${"\r\n".repeat(10)}${"b".repeat(995)}`;
+
+    const result = await intake(db, { ...HELLO, message: sent });
+
+    expect(result).toEqual({ status: "saved", itemNumber: 1, caseNumber: null, duplicate: false });
+    expect(tables(db).items[0].message).toBe(`${"a".repeat(995)}${"\n".repeat(10)}${"b".repeat(995)}`);
+  });
+
   it("stores trimmed fields, the channel lowercased, the rating or none, labels and rule", async () => {
     const db = createTestDb();
     const now = new Date(2026, 10, 3, 9, 30);

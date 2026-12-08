@@ -8,12 +8,13 @@ import { FIELDS, type Field } from "@/server/intake/submission-schema";
 export type FeedbackFormState =
   | { status: "idle" }
   | { status: "saved" }
-  | { status: "failed" }
+  | { status: "failed"; values: Record<Field, string> }
   | { status: "invalid"; errors: Partial<Record<Field, string>>; values: Record<Field, string> };
 
 // Never intake's result itself: the browser can read an action's answer, and labels and the
 // decided action are for analysts only.
 export async function submitFeedback(_prev: FeedbackFormState, form: FormData): Promise<FeedbackFormState> {
+  const values = Object.fromEntries(FIELDS.map((field) => [field, typed(form, field)])) as Record<Field, string>;
   let result: IntakeResult;
   try {
     result = await intake(getDb(), {
@@ -26,13 +27,12 @@ export async function submitFeedback(_prev: FeedbackFormState, form: FormData): 
     });
   } catch (error) {
     console.error("Saving feedback failed:", error);
-    return { status: "failed" };
+    return { status: "failed", values };
   }
   if (result.status === "saved") return { status: "saved" };
   // A refused submission id has no field to show its error on, so it fails like a refusal.
   if (result.status === "invalid" && Object.keys(result.errors).length > 0) {
-    const values = Object.fromEntries(FIELDS.map((field) => [field, typed(form, field)]));
-    return { status: "invalid", errors: result.errors, values: values as Record<Field, string> };
+    return { status: "invalid", errors: result.errors, values };
   }
-  return { status: "failed" };
+  return { status: "failed", values };
 }

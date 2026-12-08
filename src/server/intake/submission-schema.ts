@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { CHANNELS, HIGHEST_RATING, LOWEST_RATING } from "@/lib/domain";
+import { CHANNELS, HIGHEST_RATING, LOWEST_RATING, MAX_MESSAGE_LENGTH } from "@/lib/domain";
 
 export const FIELDS = ["message", "name", "email", "rating", "channel"] as const;
 export type Field = (typeof FIELDS)[number];
 
-const MAX_MESSAGE_LENGTH = 2000;
 const MAX_NAME_LENGTH = 100;
 // The longest address a mail server accepts.
 const MAX_EMAIL_LENGTH = 254;
@@ -24,14 +23,20 @@ const CHANNEL_MESSAGE = "Choose web, email, phone or chat, or none.";
 
 // A form sends nothing for an optional choice left unset, which means the same as an empty one.
 const missingAsEmpty = (value: unknown) => value ?? "";
+// A browser sends each line break in a text area as CR LF, which the page's length limit counts once.
+const foldLineBreaks = (value: unknown) =>
+  typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value;
 
 export const submissionSchema = z.object({
   submissionId: z.string().regex(UUID_FORM),
-  message: z
-    .string({ error: MESSAGE_EMPTY })
-    .trim()
-    .min(1, MESSAGE_EMPTY)
-    .max(MAX_MESSAGE_LENGTH, MESSAGE_TOO_LONG),
+  message: z.preprocess(
+    foldLineBreaks,
+    z
+      .string({ error: MESSAGE_EMPTY })
+      .trim()
+      .min(1, MESSAGE_EMPTY)
+      .max(MAX_MESSAGE_LENGTH, MESSAGE_TOO_LONG),
+  ),
   name: z
     .string({ error: NAME_EMPTY })
     .trim()

@@ -1,0 +1,54 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fillForm, submit, uniqueTag } from "../helpers";
+
+const ONE_PROBLEM = "There is 1 problem with your feedback.";
+const NOT_SAVED = "We could not save your feedback. Please try again.";
+
+const textbox = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const banner = (page: Page) => page.getByRole("alert").filter({ hasText: ONE_PROBLEM });
+
+test.describe("the feedback form refuses", () => {
+  test("an empty message, with the banner, the field's message and the typed values kept", async ({
+    page,
+  }) => {
+    await submit(page, { message: "", rating: 4, channel: "phone" });
+
+    await expect(banner(page)).toBeFocused();
+    await expect(textbox(page, "Message")).toHaveAccessibleDescription("Enter your message.");
+    await expect(textbox(page, "Name")).toHaveValue("Tom Okafor");
+    await expect(textbox(page, "Email")).toHaveValue("tom@example.com");
+    await expect(page.getByRole("radio", { name: "4", exact: true })).toBeChecked();
+    await expect(page.getByRole("combobox", { name: "Channel" })).toHaveValue("phone");
+  });
+
+  test("an email with no dot after the @, with the banner, the field's message and the typed values kept", async ({
+    page,
+  }) => {
+    const message = `Form check ${uniqueTag()}`;
+    await submit(page, { message, email: "tom@example" });
+
+    await expect(banner(page)).toBeVisible();
+    await expect(textbox(page, "Email")).toHaveAccessibleDescription(
+      "Enter an email address like name@example.com.",
+    );
+    await expect(textbox(page, "Email")).toHaveValue("tom@example");
+    await expect(textbox(page, "Message")).toHaveValue(message);
+    await expect(textbox(page, "Name")).toHaveValue("Tom Okafor");
+  });
+});
+
+test("a save that fails shows the try-again banner and keeps the typed values", async ({ page }) => {
+  const message = `Save check ${uniqueTag()}`;
+  await fillForm(page, { message, rating: 2, channel: "chat" });
+  await page.locator('input[name="submissionId"]').evaluate((input: HTMLInputElement) => {
+    input.value = "x";
+  });
+  await page.getByRole("button", { name: "Send feedback" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: NOT_SAVED })).toBeVisible();
+  await expect(textbox(page, "Name")).toHaveValue("Tom Okafor");
+  await expect(textbox(page, "Email")).toHaveValue("tom@example.com");
+  await expect(textbox(page, "Message")).toHaveValue(message);
+  await expect(page.getByRole("radio", { name: "2", exact: true })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Channel" })).toHaveValue("chat");
+});
