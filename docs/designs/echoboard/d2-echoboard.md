@@ -273,6 +273,7 @@ The login guards nothing real: its details are public with the code, the data is
 |---|---|
 | Anyone with the code logs in | SR-3, an accepted gap |
 | Someone on the same network opens the analyst pages | SR-2 |
+| A web page open on the laptop points another site's name at it and reads the analyst pages | SR-10 |
 | Markup in a message runs as a script on an analyst page | SR-5 |
 | A change sent straight to the server skips the login | SR-6, SR-7 |
 | A real name or email typed in stays on the laptop | SR-4, an accepted gap |
@@ -498,6 +499,7 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
 | E-22 | Someone has made up a session cookie | They open `/dashboard` | The login page opens | SR-7 |
 | E-23 | Echoboard is running | A phone on the same network opens its address | No connection is made | SR-2 |
 | E-30 | No one is logged in | Someone signs in as `analyst` with a wrong password | The login page shows an error, and no session starts | SR-9 |
+| E-31 | Echoboard is running | A web page in the laptop's browser opens it under another site's name pointed at the laptop | Only a wrong-address notice shows: no form, no login and no analyst page, and any change sent that way is refused | SR-10 |
 
 - **SR-5**: Every page MUST show customer-typed text as text, never as markup.
   - Reason: a message holding a script would otherwise run in the analyst's browser.
@@ -513,6 +515,9 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
   - Reason: a mistyped detail shows at once, and a guess opens nothing.
   - From: KD-5
   - Covers: S-7
+- **SR-10**: Every page and every change MUST refuse a request addressed to any name but `127.0.0.1` or `localhost`, or sent from a page under any other name, before it reads a session, a form or the data.
+  - Reason: a web page open on the laptop can point a name it controls at the laptop's own address, and its scripts could then log in with the public details (SR-3) and read the analyst pages.
+  - From: SR-2
 
 ### Operations
 

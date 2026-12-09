@@ -22,7 +22,9 @@ Then open <http://127.0.0.1:3000>.
 - The feedback form is the home page. The analyst pages (`/dashboard`, `/feedback` and `/cases`) open
   the login page, `/login`, until you log in with the demo login: user name `analyst`, password
   `echoboard-demo`.
-- The server listens on loopback only (`127.0.0.1`), so no other machine can reach it.
+- The server listens on loopback only (`127.0.0.1`), so no other machine can reach it, and it answers
+  only requests addressed to `127.0.0.1` or `localhost`, so a web page that points another name at
+  this computer gets only a wrong-address notice.
 - `PORT` sets another port, for example `PORT=3200 npm run dev`.
 - `ECHOBOARD_DB_PATH` points at another data file, created and seeded the same way when it is missing.
 - To start again from the seed, stop the server, delete the `.data/` folder and start it again.
