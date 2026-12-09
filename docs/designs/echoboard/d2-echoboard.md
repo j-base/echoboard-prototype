@@ -235,7 +235,7 @@ flowchart LR
 - **FR-8a**: Every analyst screen MUST show a dark left navigation to Dashboard, Feedback, Cases and Sign out.
   - Reason: any screen is then one click away (KD-1).
   - Covers: S-8
-- **FR-8b**: The case view MUST hold three columns: left, the case summary (number, status, owner, escalated marker, customer, labels); centre, the stage chevron bar, the action and its reason, the message, and the assign and status controls; right, the utilities pane (the item link and Explain's detail). On a window narrower than about 1360px, the utilities pane moves under the summary, so the centre column keeps room to read.
+- **FR-8b**: The case view MUST hold three columns: left, the case summary (number, status, owner, escalated marker, customer, labels); centre, the stage chevron bar, the action and its reason, the message, and the assign and status controls; right, the utilities pane (the item link and Explain's detail). On a window narrower than about 1360px, the utilities pane moves under the summary, so the centre column keeps room to read; narrower than about 1000px, the three stack in one column: the summary, then the centre column, then the utilities pane.
   - Reason: each kind of work then has its own place (KD-1).
   - Covers: S-8
 - **FR-9**: Every screen that shows an action MUST show its reason beside it, with no click needed.
