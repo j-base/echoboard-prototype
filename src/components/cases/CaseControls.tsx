@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/Button";
 import { SubmitButton } from "@/components/ui/SubmitButton";
@@ -50,12 +50,27 @@ function MoveButtons({ status }: { status: CaseStatus }) {
   ));
 }
 
+type CaseForm = "assign" | "move";
+type SeenOutcomes = { assign: CaseChangeState; move: CaseChangeState; latest: CaseForm | null };
+
+// Each form keeps its own last outcome, but only the newer of the two is shown: the older may no longer
+// hold, such as an owner a later move's refresh shows replaced from elsewhere, or an ask for a person
+// after a move has landed. Every outcome arrives as a new object, so the one that changed is the newer.
+function useLatestOutcome(assignState: CaseChangeState, moveState: CaseChangeState): CaseForm | null {
+  const [seen, setSeen] = useState<SeenOutcomes>({ assign: assignState, move: moveState, latest: null });
+  if (seen.assign === assignState && seen.move === moveState) return seen.latest;
+  const latest = seen.move === moveState ? "assign" : "move";
+  setSeen({ assign: assignState, move: moveState, latest });
+  return latest;
+}
+
 // Mounted once per case, so a change's confirmation outlives the refresh that brings the new owner
 // and status. A select shows its default only when it mounts and React resets a form to it after the
 // action, so the owner choice alone is keyed on the owner.
 export function CaseControls({ caseNumber, owner, status }: CaseControlsProps) {
   const [assignState, assign] = useActionState(assignCase, INITIAL_STATE);
   const [moveState, move] = useActionState(changeCaseStatus, INITIAL_STATE);
+  const latest = useLatestOutcome(assignState, moveState);
   return (
     <div className={styles.controls}>
       <form action={assign}>
@@ -80,14 +95,14 @@ export function CaseControls({ caseNumber, owner, status }: CaseControlsProps) {
           </select>
           <SubmitButton>Assign</SubmitButton>
         </div>
-        <ChangeOutcome state={assignState} />
+        <ChangeOutcome state={latest === "assign" ? assignState : INITIAL_STATE} />
       </form>
       <form action={move}>
         <input type="hidden" name="caseNumber" value={caseNumber} />
         <div className={styles.controlRow}>
           <MoveButtons status={status} />
         </div>
-        <ChangeOutcome state={moveState} />
+        <ChangeOutcome state={latest === "move" ? moveState : INITIAL_STATE} />
       </form>
     </div>
   );

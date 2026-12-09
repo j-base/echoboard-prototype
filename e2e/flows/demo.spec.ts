@@ -103,6 +103,7 @@ test("Tom's and Lena's feedback reach the worklist, Explain and the case list, a
   await expect(view.moves).toHaveText(["Move to New", "Move to Resolved"]);
   await expect(view.owner).toHaveText("Maya Chen");
   await expect(view.outcome("Moved to In progress")).toBeVisible();
+  await expect(view.outcome("Assigned to Maya Chen")).toHaveCount(0);
 
   await page.getByRole("link", { name: tomItem, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Feedback item ${tomItem}` })).toBeVisible();
