@@ -3,7 +3,7 @@ import { caseView, logIn } from "../helpers";
 
 // A seed complaint whose case starts new and unowned; no other spec moves this case.
 const SEED_MESSAGE = "The ceramic vase is damaged at the base and leaks. Very disappointed.";
-const REFUSED = "That change could not be made. Reload the page and try again.";
+const NO_OWNER_CHOSEN = "Choose a person, then press Assign.";
 
 // A retry would find the seed case already moved and fail on that instead of the first failure.
 test.describe.configure({ retries: 0 });
@@ -32,13 +32,13 @@ test("an unowned case moved from New to Resolved, then to In progress, still has
   await expect(view.owner).toHaveText("Unassigned");
 });
 
-test("Assign with no person chosen shows the error and leaves the case unowned", async ({ page }) => {
+test("Assign with no person chosen asks for one and leaves the case unowned", async ({ page }) => {
   const view = caseView(page);
   await expect(view.ownerChoice).toHaveValue("");
 
   await page.getByRole("button", { name: "Assign" }).click();
 
-  await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: NO_OWNER_CHOSEN })).toBeVisible();
   await page.reload();
   await expect(view.owner).toHaveText("Unassigned");
 });

@@ -14,6 +14,9 @@ const REFUSED: CaseChangeState = {
   message: "That change could not be made. Reload the page and try again.",
 };
 
+// Every case opens on the empty choice and a reload selects it again, so the general advice cannot help.
+const NO_OWNER_CHOSEN: CaseChangeState = { status: "error", message: "Choose a person, then press Assign." };
+
 // Parsed the way an item or case address is, so a form's "01" never reaches case 1.
 function caseNumberOf(form: FormData): number | null {
   const value = form.get("caseNumber");
@@ -28,7 +31,9 @@ export async function assignCase(_prev: CaseChangeState, form: FormData): Promis
   await requireAnalyst();
   const caseNumber = caseNumberOf(form);
   const owner = form.get("owner");
-  if (caseNumber === null || !oneOf(STAFF, owner)) return REFUSED;
+  if (caseNumber === null) return REFUSED;
+  if (owner === "") return NO_OWNER_CHOSEN;
+  if (!oneOf(STAFF, owner)) return REFUSED;
   if (setCaseOwner(getDb(), caseNumber, owner) === "not_found") return REFUSED;
   revalidatePath("/", "layout");
   return { status: "idle" };

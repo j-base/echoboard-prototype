@@ -215,6 +215,7 @@ flowchart LR
 | E-13 | Tom's case view is open | Maya follows its link to the feedback | Tom's item view opens on his message | FR-8, FR-8b |
 | E-14 | Earlier today, before Tom and Lena wrote, Maya viewed the last 7 days | She opens the dashboard from the left navigation and picks the last 7 days again | Billing and delivery each count one more item than she saw, and today's point on the daily trend line is 2 higher | FR-8a, FR-22, FR-22a, FR-23a |
 | E-29 | A seed case is new with no owner | Maya resolves it, then reopens it to in progress | It reads resolved, then in progress, and still has no owner | FR-4, FR-16 |
+| E-33 | Tom's case view is open with no person chosen | Maya presses Assign | The view asks her to choose a person first, and the case still has no owner | FR-15 |
 
 - **FR-8**: Echoboard MUST offer the analyst the screens in the table, each showing what its row lists.
   - Reason: these are the screens a person who knows such workbenches expects (KD-1).
