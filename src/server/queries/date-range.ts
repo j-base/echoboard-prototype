@@ -12,8 +12,8 @@ const TOO_FAR_APART = "Choose dates up to a year apart.";
 // Today is one of the days, so the last 7 days start 6 days before it.
 const DAYS_BEFORE_TODAY = { "7d": 6, "30d": 29 } as const;
 
-// A year apart even across a leap day. Chosen dates have no other bound, so their daily line would
-// have none; every day is bounded by the first item's arrival.
+// A year apart even across a leap day. Chosen dates have no other bound, so their daily chart would
+// have none; all dates are bounded by the first item's arrival.
 const MAX_DAYS_APART = 366;
 
 const DATE_FORM = /^\d{4}-\d{2}-\d{2}$/;
