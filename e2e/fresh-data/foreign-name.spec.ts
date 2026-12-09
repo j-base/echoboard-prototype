@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import Database from "better-sqlite3";
 import { expect, test, type Page } from "@playwright/test";
 import { DEMO_ANALYST_NAME, DEMO_PASSWORD, DEMO_USERNAME } from "@/server/auth/demo-account";
@@ -21,6 +22,7 @@ const ACTION_HEADERS = ["next-action", "next-router-state-tree", "content-type",
 const DASHBOARD_MARKERS = ["count-total", "Feedback by theme", DEMO_ANALYST_NAME];
 
 type ActionCall = { headers: Record<string, string>; body: string };
+type ActionReply = { redirect: string | null; text: string };
 
 test.use({ launchOptions: { args: [`--host-resolver-rules=MAP ${FOREIGN_NAME} 127.0.0.1`] } });
 
@@ -66,6 +68,25 @@ async function sendFromForeignName(page: Page, port: string, path: string, call:
     },
     { path, call },
   );
+}
+
+/** Sends the call as a tool on this computer can: it names any Host, and an Origin only if given one. */
+function sendFromTool(port: string, path: string, host: string, call: ActionCall, origin?: string): Promise<ActionReply> {
+  const body = Buffer.from(call.body);
+  const headers = { ...call.headers, host, ...(origin === undefined ? {} : { origin }), "content-length": body.length };
+  return new Promise((resolve, reject) => {
+    const sent = request({ host: "127.0.0.1", port, path, method: "POST", headers }, (reply) => {
+      const chunks: Buffer[] = [];
+      reply.on("data", (chunk: Buffer) => chunks.push(chunk));
+      reply.on("error", reject);
+      reply.on("end", () => {
+        const redirect = reply.headers["x-action-redirect"];
+        resolve({ redirect: typeof redirect === "string" ? redirect : null, text: Buffer.concat(chunks).toString("utf8") });
+      });
+    });
+    sent.on("error", reject);
+    sent.end(body);
+  });
 }
 
 const logInOnPage = async (page: Page) => {
@@ -118,6 +139,40 @@ test("the feedback action sent from another name to /login is refused and saves 
   await sendFromForeignName(page, new URL(baseURL ?? "").port, "/login", call);
 
   expect(rowCount("feedback_items")).toBe(items);
+});
+
+// Every browser names the sending page on a POST, so a change that names none comes from a tool,
+// which can also name any Host; passed on to /login, such a call would show no foreign name at all.
+for (const { path, name } of [
+  { path: "/login", name: "127.0.0.1" },
+  { path: "/", name: FOREIGN_NAME },
+]) {
+  test(`the login action sent with no Origin to ${path} as ${name} is refused, with no session and no dashboard`, async ({
+    page,
+    baseURL,
+  }) => {
+    const port = new URL(baseURL ?? "").port;
+    const call = await captureAction(page, "/login", logInOnPage);
+    const sessions = rowCount("sessions");
+
+    const reply = await sendFromTool(port, path, `${name}:${port}`, call);
+
+    expect(reply.redirect).toBeNull();
+    for (const marker of DASHBOARD_MARKERS) expect(reply.text).not.toContain(marker);
+    expect(rowCount("sessions")).toBe(sessions);
+  });
+}
+
+test("the same login call sent by a tool with a local Origin logs in and renders the dashboard", async ({ page, baseURL }) => {
+  const port = new URL(baseURL ?? "").port;
+  const call = await captureAction(page, "/login", logInOnPage);
+  const sessions = rowCount("sessions");
+
+  const reply = await sendFromTool(port, "/login", `127.0.0.1:${port}`, call, `http://127.0.0.1:${port}`);
+
+  expect(reply.redirect).toMatch(/^\/dashboard;/);
+  expect(reply.text).toContain(DEMO_ANALYST_NAME);
+  expect(rowCount("sessions")).toBe(sessions + 1);
 });
 
 test("localhost still opens the login page", async ({ page, baseURL }) => {

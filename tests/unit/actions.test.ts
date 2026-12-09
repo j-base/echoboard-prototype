@@ -24,12 +24,16 @@ const fake = vi.hoisted(() => {
     jar: new Map<string, { value: string; options: unknown }>(),
     cookieReads: { count: 0 },
     host: { current: null as string | null },
+    origin: { current: null as string | null },
     db: { current: undefined as unknown },
   };
 });
 
 vi.mock("next/headers", () => ({
-  headers: async () => ({ get: (name: string) => (name === "host" ? fake.host.current : null) }),
+  headers: async () => {
+    const sent: Record<string, string | null> = { host: fake.host.current, origin: fake.origin.current };
+    return { get: (name: string) => sent[name] ?? null };
+  },
   cookies: async () => (fake.cookieReads.count++, {
     get: (name: string) => {
       const cookie = fake.jar.get(name);
@@ -78,6 +82,7 @@ beforeEach(() => {
   fake.jar.clear();
   fake.cookieReads.count = 0;
   fake.host.current = "127.0.0.1:3000";
+  fake.origin.current = "http://127.0.0.1:3000";
   vi.mocked(revalidatePath).mockClear();
 });
 
@@ -306,20 +311,25 @@ describe("case actions", () => {
   });
 });
 
-describe("every action, for a request addressed to a name other than this computer's own", () => {
-  it.each<[string, (sent: FormData) => Promise<unknown>, Record<string, string>]>([
-    ["submitFeedback", (sent) => submitFeedback(IDLE, sent), { ...FEEDBACK, submissionId: randomUUID() }],
-    ["logIn", (sent) => logIn(IDLE, sent), { username: DEMO_USERNAME, password: DEMO_PASSWORD }],
-    ["signOut", () => signOut(), {}],
-    ["assignCase", (sent) => assignCase(IDLE, sent), { caseNumber: "1", owner: "Ravi Menon" }],
-    ["changeCaseStatus", (sent) => changeCaseStatus(IDLE, sent), { caseNumber: "1", status: "resolved" }],
-  ])("%s refuses before reading the session or the form, and writes nothing", async (_, action, fields) => {
+const EVERY_ACTION: [string, (sent: FormData) => Promise<unknown>, Record<string, string>][] = [
+  ["submitFeedback", (sent) => submitFeedback(IDLE, sent), { ...FEEDBACK, submissionId: randomUUID() }],
+  ["logIn", (sent) => logIn(IDLE, sent), { username: DEMO_USERNAME, password: DEMO_PASSWORD }],
+  ["signOut", () => signOut(), {}],
+  ["assignCase", (sent) => assignCase(IDLE, sent), { caseNumber: "1", owner: "Ravi Menon" }],
+  ["changeCaseStatus", (sent) => changeCaseStatus(IDLE, sent), { caseNumber: "1", status: "resolved" }],
+];
+
+describe.each<[string, () => void]>([
+  ["addressed to a name other than this computer's own", () => (fake.host.current = "rebound.example:3000")],
+  ["that names no page it was sent from", () => (fake.origin.current = null)],
+])("every action, for a request %s", (_request, sendAs) => {
+  it.each(EVERY_ACTION)("%s refuses before reading the session or the form, and writes nothing", async (_, action, fields) => {
     await openCase();
     const token = signIn();
     const before = { items: db.select().from(feedbackItems).all(), cases: allCases(), sessions: db.select().from(sessions).all() };
     const sent = form(fields);
     const read = vi.spyOn(sent, "get");
-    fake.host.current = "rebound.example:3000";
+    sendAs();
 
     await expect(action(sent)).rejects.toThrow(NOT_LOCAL);
     expect(read).not.toHaveBeenCalled();

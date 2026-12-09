@@ -12,13 +12,25 @@ export function isLocalHost(host: string | null | undefined): boolean {
 }
 
 /**
- * True only for a request addressed to this computer's own names that, if it names the page that sent
- * it, was sent from a page at one of them. A browser names that page on a POST, as `null` where it
- * hides it; a page load or a tool on this computer names none.
+ * The check for showing a page: true only for a request addressed to this computer's own names that,
+ * if it names the page that sent it, was sent from a page at one of them. A browser names that page
+ * on a POST, as `null` where it hides it; an ordinary page load names none, so none is allowed here.
  */
 export function isLocalRequest(host: string | null | undefined, origin: string | null | undefined): boolean {
-  return isLocalHost(host) && (origin === null || origin === undefined || LOCAL_NAMES.has(originName(origin)));
+  return isLocalHost(host) && (origin === null || origin === undefined || isLocalOrigin(origin));
 }
+
+/**
+ * The check for a change: as for a page, but it must also name a sending page at one of this
+ * computer's names. An action sent to a path whose page does not hold it is passed on to the page
+ * that does under this computer's own address, so there only the Origin still shows where it came
+ * from; every browser names one on a POST, so a change naming none comes from a tool, not a page.
+ */
+export function isLocalChange(host: string | null | undefined, origin: string | null | undefined): boolean {
+  return isLocalHost(host) && origin !== null && origin !== undefined && isLocalOrigin(origin);
+}
+
+const isLocalOrigin = (origin: string) => LOCAL_NAMES.has(originName(origin));
 
 function originName(origin: string): string {
   try {

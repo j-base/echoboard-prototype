@@ -1,7 +1,7 @@
 "use server";
 
 import { typed } from "@/lib/form-text";
-import { requireLocalHost } from "@/server/auth/session";
+import { requireLocalChange } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { intake, type IntakeResult } from "@/server/intake/intake";
 import { FIELDS, submissionSchema, type Field } from "@/server/intake/submission-schema";
@@ -27,7 +27,7 @@ const usableId = (sent: string) =>
 // next send uses: the one sent, or a fresh one when that id is not usable or already holds different
 // feedback.
 export async function submitFeedback(_prev: FeedbackFormState, form: FormData): Promise<FeedbackFormState> {
-  await requireLocalHost();
+  await requireLocalChange();
   const values = Object.fromEntries(FIELDS.map((field) => [field, typed(form, field)])) as Record<Field, string>;
   const submissionId = usableId(typed(form, "submissionId"));
   let result: IntakeResult;

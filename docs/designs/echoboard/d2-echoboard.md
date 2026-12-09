@@ -519,8 +519,8 @@ When the data file is missing, the seed loader seeds a new one, publishing it on
   - Reason: a mistyped detail shows at once, and a guess opens nothing.
   - From: KD-5
   - Covers: S-7
-- **SR-10**: Every page and every change MUST refuse a request addressed to any name but `127.0.0.1` or `localhost`, or sent from a page under any other name, before it reads a session, a form or the data.
-  - Reason: a web page open on the laptop can point a name it controls at the laptop's own address, and its scripts could then log in with the public details (SR-3) and read the analyst pages.
+- **SR-10**: Every page and every change MUST refuse a request addressed to any name but `127.0.0.1` or `localhost`, or one with an `Origin` header that names neither (a hidden `null` included). Every change MUST also refuse a request with no `Origin` header. Each refuses before it reads a session, a form or the data.
+  - Reason: a web page open on the laptop can point a name it controls at the laptop's own address, and its scripts could then log in with the public details (SR-3) and read the analyst pages. A browser sends an `Origin` header on every change (`null` where it hides the page), so a change with none did not come from a page in a browser; a page load sends none, so a page goes by the address alone.
   - From: SR-2
 
 ### Operations

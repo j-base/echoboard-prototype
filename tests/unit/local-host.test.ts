@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocalHost, isLocalRequest, notLocalMessage } from "@/server/auth/local-host";
+import { isLocalChange, isLocalHost, isLocalRequest, notLocalMessage } from "@/server/auth/local-host";
 
 describe("isLocalHost", () => {
   it.each<[string | null | undefined, boolean]>([
@@ -38,6 +38,23 @@ describe("isLocalRequest", () => {
     ["a foreign Host with a local Origin", "rebound.example:3000", "http://127.0.0.1:3000", false],
   ])("judges %s", (_, host, origin, expected) => {
     expect(isLocalRequest(host, origin)).toBe(expected);
+  });
+});
+
+describe("isLocalChange", () => {
+  it.each<[string, string, string | null | undefined, boolean]>([
+    ["a local Host with a page's Origin at 127.0.0.1", "127.0.0.1:3000", "http://127.0.0.1:3000", true],
+    ["a local Host with a page's Origin at localhost on another port", "localhost:3000", "http://localhost:4000", true],
+    ["a local Host with no Origin, as only a tool sends a change", "127.0.0.1:3000", null, false],
+    ["a local Host with the Origin left out", "127.0.0.1:3000", undefined, false],
+    ["a local Host with a foreign Origin", "127.0.0.1:3000", "http://rebound.example:3000", false],
+    ["a local Host with the opaque Origin null", "127.0.0.1:3000", "null", false],
+    ["a local Host with an empty Origin", "127.0.0.1:3000", "", false],
+    ["a local Host with an Origin that is not an address", "127.0.0.1:3000", "not an origin", false],
+    ["a local Host with an Origin with no scheme", "127.0.0.1:3000", "localhost:3000", false],
+    ["a foreign Host with a local Origin", "rebound.example:3000", "http://127.0.0.1:3000", false],
+  ])("judges %s", (_, host, origin, expected) => {
+    expect(isLocalChange(host, origin)).toBe(expected);
   });
 });
 

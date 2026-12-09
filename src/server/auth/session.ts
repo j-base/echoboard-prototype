@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { StaffName } from "@/lib/domain";
 import { DEMO_ANALYST_NAME } from "@/server/auth/demo-account";
-import { isLocalRequest, notLocalMessage } from "@/server/auth/local-host";
+import { isLocalChange, isLocalRequest, notLocalMessage } from "@/server/auth/local-host";
 import { createSessionRow, deleteSessionRow, readSession } from "@/server/auth/tokens";
 import { getDb } from "@/server/db/client";
 
@@ -21,9 +21,8 @@ const analystFor = cache((token: string): Analyst | null =>
 );
 
 /**
- * The refusal for a request addressed to a name other than this computer's own, or sent from a page
- * at one, or null. An action sent to a path whose page does not hold it is passed on to the page that
- * does under this computer's own address, so there only the Origin still names the foreign page.
+ * The refusal for showing a page to a request addressed to a name other than this computer's own, or
+ * sent from a page at one, or null. An ordinary page load names no sending page, so it is served.
  */
 export async function hostRefusal(): Promise<string | null> {
   const sent = await headers();
@@ -31,10 +30,17 @@ export async function hostRefusal(): Promise<string | null> {
   return isLocalRequest(host, sent.get("origin")) ? null : notLocalMessage(host);
 }
 
-/** Throws the refusal for a request addressed to any other name, before anything is read. */
+/** Throws the page refusal, before anything is read. */
 export async function requireLocalHost(): Promise<void> {
   const refusal = await hostRefusal();
   if (refusal !== null) throw new Error(refusal);
+}
+
+/** Throws the same refusal for a change as for a page, and for one naming no sending page, before anything is read. */
+export async function requireLocalChange(): Promise<void> {
+  const sent = await headers();
+  const host = sent.get("host");
+  if (!isLocalChange(host, sent.get("origin"))) throw new Error(notLocalMessage(host));
 }
 
 export async function getSession(): Promise<Analyst | null> {

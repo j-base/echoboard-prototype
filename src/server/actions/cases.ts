@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { CASE_STATUSES, STAFF } from "@/lib/domain";
 import { parseRouteNumber } from "@/lib/format";
-import { requireAnalyst } from "@/server/auth/session";
+import { requireAnalyst, requireLocalChange } from "@/server/auth/session";
 import { setCaseOwner, setCaseStatus } from "@/server/db/case-writes";
 import { getDb } from "@/server/db/client";
 
@@ -28,6 +28,7 @@ const oneOf = <T extends string>(values: readonly T[], value: unknown): value is
 
 // The session is checked before the form is read, so a visitor learns nothing from a refusal.
 export async function assignCase(_prev: CaseChangeState, form: FormData): Promise<CaseChangeState> {
+  await requireLocalChange();
   await requireAnalyst();
   const caseNumber = caseNumberOf(form);
   const owner = form.get("owner");
@@ -40,6 +41,7 @@ export async function assignCase(_prev: CaseChangeState, form: FormData): Promis
 }
 
 export async function changeCaseStatus(_prev: CaseChangeState, form: FormData): Promise<CaseChangeState> {
+  await requireLocalChange();
   await requireAnalyst();
   const caseNumber = caseNumberOf(form);
   const status = form.get("status");
