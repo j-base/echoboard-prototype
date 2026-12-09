@@ -28,12 +28,12 @@ Echoboard holds only fictional data and connects to no outside service, so its d
 Quillmere Homewares is a fictional online homewares shop. Without Echoboard, its feedback waits in a shared inbox until someone reads it, and nobody sees the trend.
 
 - Sam Ortiz, Quillmere's developer, starts Echoboard with one command, which loads 50 fictional items spread over 6 weeks.
-- Maya Chen, a customer experience analyst, signs in with the demo account and sees the items counted by theme and by sentiment, with a daily trend line.
+- Maya Chen, a customer experience analyst, signs in with the demo account and sees the items counted by theme and by sentiment, with a daily trend chart.
 - Tom Okafor writes in the feedback form that he was charged twice and needs it fixed urgently. He rates it 1 out of 5, picks web as the channel and sees a confirmation.
 - In the feedback worklist, Maya sees Tom's item labelled billing, negative and high urgency. Its action is "Escalate to a supervisor", with the reason "Negative billing feedback with high urgency goes to a supervisor."
 - Maya opens the case list, which shows Tom's escalated case as new with no owner. She opens it, follows its link back to his message, assigns it to herself and moves it to in progress. The case view shows the status chevrons, the escalation and its reason.
 - Lena Brandt writes that her order arrived early. Maya sees her item in the worklist, labelled delivery, positive and low urgency, with "Send a thank-you", no case, and the reason "Positive feedback gets a thank-you."
-- From the left navigation, Maya returns to the dashboard and narrows it to the last 7 days. Billing and delivery each count one more item, and today's point on the trend line is up by 2.
+- From the left navigation, Maya returns to the dashboard and narrows it to the last 7 days. Billing and delivery each count one more item, and today's bar on the daily trend chart is up by 2.
 - Sam opens the classifier's code and shows Maya the one place an AI language model would plug in.
 
 ```mermaid
@@ -78,7 +78,7 @@ The classifier labels each item on arrival with keyword rules, reading the messa
 
 Action rules then give every item one action from its labels, applied at once, with no action as the fallback (KD-6, KD-7, KD-8). In the feedback worklist, the deciding rule's one-line, plain-words reason always shows beside the action (KD-2). "Open a case" creates a new case in the case list; "Escalate to a supervisor" creates one marked as escalated for a supervisor, a role the one demo account also plays; "Send a thank-you" is recorded on the item, and nothing is sent; "No action" records that no rule called for one. A case gets an owner once it is assigned, and has a status of new, in progress or resolved, shown as chevrons in the case view (KD-1).
 
-The dashboard counts the stored items for the chosen dates. The login guards only the analyst pages, and the form stays open (KD-5). One command creates the data file and runs the seed items through the same classifier and rules as live feedback, then gives their cases a spread of statuses and owners, who are fictional staff names, not sign-in accounts.
+The dashboard counts the stored items for the chosen dates. The login guards only the analyst pages, and the form stays open, with a small staff sign-in link to the login (KD-5). One command creates the data file and runs the seed items through the same classifier and rules as live feedback, then gives their cases a spread of statuses and owners, who are fictional staff names, not sign-in accounts.
 
 Echoboard stores the names and email addresses customers type in, so it is for fictional data only; nothing leaves the laptop, and it changes no one's access to anything else.
 

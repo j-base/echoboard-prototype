@@ -194,7 +194,7 @@ sequenceDiagram
 
 ### Analyst screens
 
-After the login, the analyst works in the **workbench**, the case-management layout of KD-1. The worklist opens an item, the case list opens a case, and an item and its case link to each other. **Explain** opens the detail behind an action's reason.
+After the login, the analyst works in the **workbench**, the case-management layout of KD-1. The worklist opens an item, the case list opens a case, and an item and its case link to each other. **Explain**, open by default, shows the detail behind an action's reason.
 
 ```mermaid
 flowchart LR
@@ -208,13 +208,13 @@ flowchart LR
 
 | ID | Given | When | Then | Rules |
 |---|---|---|---|---|
-| E-8 | Maya is logged out | She logs in with the demo account | The dashboard opens on every day, showing the 50 seed items by theme, by sentiment and on the daily trend line | FR-8, FR-19, FR-23 |
+| E-8 | Maya is logged out | She logs in with the demo account | The dashboard opens on all dates, showing the 50 seed items by theme, by sentiment and on the daily trend chart | FR-8, FR-19, FR-23 |
 | E-9 | Tom's and Lena's items have arrived | Maya opens the feedback worklist | Lena's row, then Tom's, head the list, each with its labels, action and reason in view, and Tom's row links to his case | FR-8, FR-9, FR-11 |
-| E-10 | Tom's item view is open | Maya opens Explain | It shows rule 1 and the labels it read, with "charged", the rating 1 and "urgently" as the evidence | FR-10 |
+| E-10 | Tom's item view is open | Maya reads Explain, open by default | It shows rule 1 and the labels it read, with "charged", the rating 1 and "urgently" as the evidence | FR-10 |
 | E-11 | Tom's case is new with no owner | Maya opens the case list | Tom's case heads it, marked escalated, new and with no owner | FR-3, FR-3a, FR-8, FR-20 |
 | E-12 | Tom's case view is open | Maya assigns it to herself, then moves it to in progress | The owner reads Maya Chen, and the chevron bar marks in progress as current | FR-4, FR-15, FR-16, FR-21 |
 | E-13 | Tom's case view is open | Maya follows its link to the feedback | Tom's item view opens on his message | FR-8, FR-8b |
-| E-14 | Earlier today, before Tom and Lena wrote, Maya viewed the last 7 days | She opens the dashboard from the left navigation and picks the last 7 days again | Billing and delivery each count one more item than she saw, and today's point on the daily trend line is 2 higher | FR-8a, FR-22, FR-22a, FR-23a |
+| E-14 | Earlier today, before Tom and Lena wrote, Maya viewed the last 7 days | She opens the dashboard from the left navigation and picks the last 7 days again | Billing and delivery each count one more item than she saw, and today's bar on the daily trend chart is 2 higher | FR-8a, FR-22, FR-22a, FR-23a |
 | E-29 | A seed case is new with no owner | Maya resolves it, then reopens it to in progress | It reads resolved, then in progress, and still has no owner | FR-4, FR-16 |
 | E-33 | Tom's case view is open with no person chosen | Maya presses Assign | The view asks her to choose a person first, and the case still has no owner | FR-15 |
 
@@ -225,7 +225,7 @@ flowchart LR
 
 | Screen | Shows |
 |---|---|
-| Dashboard | For the chosen dates: the item count, counts for all five themes and all three sentiments, at zero when none, and the daily trend line |
+| Dashboard | For the chosen dates: the item count, counts for all five themes and all three sentiments, at zero when none, and the daily trend chart |
 | Feedback worklist | Every item: its arrival, the customer's name, the start of the message, the labels, the action, its reason, and a link to any case |
 | Feedback item view | Its number and arrival, the message, the customer's name and email, the rating, channel, labels, action and reason, a link to any case, and Explain (FR-10) |
 | Case list | Every case: its number, theme, escalated marker, status, owner, and its item's arrival |
@@ -235,7 +235,7 @@ flowchart LR
 - **FR-8a**: Every analyst screen MUST show a dark left navigation to Dashboard, Feedback, Cases and Sign out.
   - Reason: any screen is then one click away (KD-1).
   - Covers: S-8
-- **FR-8b**: The case view MUST hold three columns: left, the case summary (number, status, owner, escalated marker, customer, labels); centre, the stage chevron bar, the action and its reason, the assign and status controls, and the message; right, the utilities pane (the item link and Explain's detail).
+- **FR-8b**: The case view MUST hold three columns: left, the case summary (number, status, owner, escalated marker, customer, labels); centre, the stage chevron bar, the action and its reason, the message, and the assign and status controls; right, the utilities pane (the item link and Explain's detail). On a window narrower than about 1360px, the utilities pane moves under the summary, so the centre column keeps room to read.
   - Reason: each kind of work then has its own place (KD-1).
   - Covers: S-8
 - **FR-9**: Every screen that shows an action MUST show its reason beside it, with no click needed.
@@ -255,7 +255,7 @@ flowchart LR
 
 | Role | Holds | Why it exists |
 |---|---|---|
-| Customer | The feedback form and its confirmation, with no login | Anyone can leave feedback (KD-5) |
+| Customer | The feedback form and its confirmation, with no login, and a small staff sign-in link to the login | Anyone can leave feedback (KD-5) |
 | Analyst | Every other page and change, after logging in with the demo account | Works the feedback and cases, and plays the supervisor |
 
 - **SR-1**: The confirmation MUST NOT show the item's labels, action or reason.
@@ -393,25 +393,25 @@ The examples for these rules are under [Analyst screens](#analyst-screens).
 The dashboard counts items by the day they arrived.
 
 - **FR-22**: The dashboard MUST count an item when its arrival day is in the chosen range, both ends included.
-  - Reason: the counts and the daily trend line then agree, where a case's dates would not.
+  - Reason: the counts and the daily trend chart then agree, where a case's dates would not.
   - Covers: S-5
 - **FR-22a**: The dashboard MUST read arrival days in the laptop's time zone.
-  - Reason: universal time puts evening feedback on tomorrow's point, so today's would not rise in an evening demo.
+  - Reason: universal time puts evening feedback on tomorrow's bar, so today's would not rise in an evening demo.
   - Covers: S-5
-- **FR-22b**: The daily trend line MUST show every day in the range, at zero on a day with no items.
-  - Reason: skipping empty days draws a line that hides them.
+- **FR-22b**: The daily trend chart MUST show every day in the range, at zero on a day with no items, and mark today's bar as a day still under way.
+  - Reason: skipping empty days draws a chart that hides them, and today's bar, still filling, would read as a drop.
   - Covers: S-5
 - **FR-23**: The dashboard MUST open on every day from the first item's arrival to today.
   - Reason: the analyst first sees all 50 seed items, where a 30-day default hides the oldest.
   - Covers: S-5
-- **FR-23a**: The date control MUST offer the last 7 days (today and the 6 local days before it), the last 30 days (today and the 29 before it), every day, and chosen from and to dates.
+- **FR-23a**: The date control MUST offer the last 7 days (today and the 6 local days before it), the last 30 days (today and the 29 before it), all dates, and chosen from and to dates.
   - Reason: narrowing to the last 7 days takes one step.
   - Covers: S-5
 - **FR-24**: The date control MUST refuse a from date after the to date.
   - Reason: a reversed range shows empty counts that look like lost data.
   - Covers: S-5
 - **FR-24a**: The date control MUST refuse chosen from and to dates that do not exist or are more than 366 days apart, and any range it does not offer, with an error and no counts.
-  - Reason: chosen dates have no other bound, so their daily trend line would have none, where every day starts at the first item's arrival.
+  - Reason: chosen dates have no other bound, so their daily trend chart would have none, where the all-dates range starts at the first item's arrival.
   - Covers: S-5
 
 ### Loading the demo data
