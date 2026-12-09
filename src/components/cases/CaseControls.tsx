@@ -17,26 +17,42 @@ type CaseControlsProps = {
   status: CaseStatus;
 };
 
-function ChangeError({ state }: { state: CaseChangeState }) {
-  if (state.status !== "error") return null;
+// The status line stays in the page, empty until a change lands, so a screen reader announces its text.
+function ChangeOutcome({ state }: { state: CaseChangeState }) {
   return (
-    <p role="alert" className={`${ui.fieldError} ${styles.error}`}>
-      {state.message}
-    </p>
+    <>
+      <p role="status" className={`${styles.outcome} ${styles.changed}`}>
+        {state.status === "changed" ? state.message : null}
+      </p>
+      {state.status === "error" ? (
+        <p role="alert" className={`${ui.fieldError} ${styles.outcome}`}>
+          {state.message}
+        </p>
+      ) : null}
+    </>
   );
 }
 
 function MoveButtons({ status }: { status: CaseStatus }) {
   const { pending } = useFormStatus();
+  const forward = CASE_STATUSES[CASE_STATUSES.indexOf(status) + 1];
   return CASE_STATUSES.filter((next) => next !== status).map((next) => (
-    <Button key={next} type="submit" name="status" value={next} variant="secondary" disabled={pending}>
+    <Button
+      key={next}
+      type="submit"
+      name="status"
+      value={next}
+      variant={next === forward ? "primary" : "secondary"}
+      disabled={pending}
+    >
       {`Move to ${CASE_STATUS_LABELS[next]}`}
     </Button>
   ));
 }
 
-// The owner and status arrive from the server after each change: the parent keys this on them, since
-// a select shows its default only when it mounts and React resets a form to it after the action.
+// Mounted once per case, so a change's confirmation outlives the refresh that brings the new owner
+// and status. A select shows its default only when it mounts and React resets a form to it after the
+// action, so the owner choice alone is keyed on the owner.
 export function CaseControls({ caseNumber, owner, status }: CaseControlsProps) {
   const [assignState, assign] = useActionState(assignCase, INITIAL_STATE);
   const [moveState, move] = useActionState(changeCaseStatus, INITIAL_STATE);
@@ -49,6 +65,7 @@ export function CaseControls({ caseNumber, owner, status }: CaseControlsProps) {
         </label>
         <div className={styles.controlRow}>
           <select
+            key={owner ?? ""}
             id="case-owner"
             name="owner"
             defaultValue={owner ?? ""}
@@ -63,14 +80,14 @@ export function CaseControls({ caseNumber, owner, status }: CaseControlsProps) {
           </select>
           <SubmitButton>Assign</SubmitButton>
         </div>
-        <ChangeError state={assignState} />
+        <ChangeOutcome state={assignState} />
       </form>
       <form action={move}>
         <input type="hidden" name="caseNumber" value={caseNumber} />
         <div className={styles.controlRow}>
           <MoveButtons status={status} />
         </div>
-        <ChangeError state={moveState} />
+        <ChangeOutcome state={moveState} />
       </form>
     </div>
   );

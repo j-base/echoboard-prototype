@@ -13,7 +13,7 @@ export default async function FeedbackPage() {
   const rows = listWorklist(getDb());
   return (
     <>
-      <PageHeader title="Feedback" />
+      <PageHeader title="Feedback" note={rows.length === 1 ? "1 item" : `${rows.length} items`} />
       <Card>
         <WorklistTable rows={rows} />
       </Card>

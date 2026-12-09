@@ -37,12 +37,24 @@ for (const { path, text, list, href } of NOT_FOUND) {
   });
 }
 
-test("an unknown address is not found, under the Echoboard name", async ({ page }) => {
+test("an unknown address is not found, under the Echoboard name, with the signed-in way back to the dashboard", async ({
+  page,
+}) => {
   const response = await page.goto("/no-such-page");
 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
   await expect(page.getByRole("banner").getByText("Echoboard", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to the dashboard" })).toHaveAttribute("href", "/dashboard");
+  await expect(page.getByRole("link", { name: "Staff sign in" })).toHaveCount(0);
+});
+
+test("the feedback list's heading counts its rows", async ({ page }) => {
+  await page.goto("/feedback");
+
+  const rows = await page.locator("[data-item]").count();
+  expect(rows).toBeGreaterThan(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Feedback · ${rows} items`);
 });
 
 test("the case list shows seed cases in every status", async ({ page }) => {

@@ -101,6 +101,11 @@
   line-height: 32px;
 }
 
+.titleNote {
+  color: var(--eb-muted);
+  font-weight: 400;
+}
+
 .headerActions {
   display: flex;
   flex-wrap: wrap;

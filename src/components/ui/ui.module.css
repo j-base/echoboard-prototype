@@ -113,6 +113,16 @@
   background: var(--eb-canvas);
 }
 
+/* Read by a screen reader, not shown. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -141,6 +151,21 @@
 .publicCard {
   width: 100%;
   max-width: 640px;
+}
+
+.publicAside {
+  margin: 24px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--eb-border);
+  font-size: 14px;
+}
+
+.publicAside a {
+  color: var(--eb-muted);
+}
+
+.publicAside a:hover {
+  color: var(--eb-text);
 }
 
 .pageTitle {
@@ -248,6 +273,12 @@
   accent-color: var(--eb-accent);
 }
 
+.hint {
+  margin: 0;
+  color: var(--eb-muted);
+  font-size: 14px;
+}
+
 .fieldError {
   margin: 0;
   color: var(--eb-rose-text);
@@ -266,9 +297,22 @@
 
 .viewGrid {
   display: grid;
-  grid-template-columns: minmax(240px, 280px) 1fr minmax(260px, 320px);
+  grid-template-columns: minmax(240px, 280px) minmax(360px, 1fr) minmax(260px, 320px);
+  grid-template-areas: "summary work aside";
   gap: 16px;
   align-items: start;
+}
+
+.summaryArea {
+  grid-area: summary;
+}
+
+.workArea {
+  grid-area: work;
+}
+
+.asideArea {
+  grid-area: aside;
 }
 
 /* The item and case views share these. */
@@ -295,9 +339,10 @@
   font-weight: 600;
 }
 
+/* Long values break at their own break points first; an email offers one after its "@". */
 .facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Line breaks the customer typed stay as they wrote them. */
@@ -311,9 +356,30 @@
   margin: 0;
 }
 
+/*
+ * Beside the 240px rail, three columns leave the work column too narrow below about a 1360px window
+ * (or the same window zoomed), so the utilities move under the summary and the work column keeps the
+ * right side. The flexible second row takes the work column's extra height, so the utilities sit
+ * straight under the summary.
+ */
+@media (width < 1360px) {
+  .viewGrid {
+    grid-template-columns: minmax(240px, 300px) minmax(360px, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "summary work"
+      "aside work";
+  }
+}
+
 @media (width < 1000px) {
   .viewGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "summary"
+      "work"
+      "aside";
   }
 }
 

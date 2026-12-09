@@ -63,7 +63,15 @@
 }
 
 /* Two classes, so the spacing wins over the kit's field error whichever sheet loads last. */
-.controls .error {
+.controls .outcome {
   margin-top: 8px;
   font-weight: 600;
+}
+
+.controls .outcome:empty {
+  margin-top: 0;
+}
+
+.changed {
+  color: var(--eb-green-text);
 }

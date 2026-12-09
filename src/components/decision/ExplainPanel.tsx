@@ -20,11 +20,12 @@ function conditionsOf(rule: Rule): string {
   return conditions.length === 0 ? "any labels" : `when ${formatList(conditions)}`;
 }
 
-// A <details> opens and closes with no script, so the panel stays a server component.
+// A <details> opens and closes with no script, so the panel stays a server component. It starts open:
+// the rule and the words behind each label are what the page is there to show.
 export function ExplainPanel({ item }: { item: Explained }) {
   const rule = ACTION_RULES.find((candidate) => candidate.rule === item.actionRule);
   return (
-    <details>
+    <details open>
       <summary className={styles.explainToggle}>Explain</summary>
       <div className={styles.explainBody}>
         <p className={styles.rule}>

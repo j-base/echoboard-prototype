@@ -32,6 +32,11 @@
   list-style: none;
 }
 
+.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .explainToggle {
   color: var(--eb-accent);
   font-weight: 600;

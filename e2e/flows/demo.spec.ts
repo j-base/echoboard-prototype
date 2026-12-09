@@ -29,6 +29,8 @@ type Decision = typeof TOM_DECISION;
 async function sendAndConfirm(page: Page, fields: FeedbackFields, decision: Decision): Promise<void> {
   await submit(page, fields);
   await expect(confirmation(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thanks, we've got it", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Staff sign in" })).toHaveAttribute("href", "/login");
   const main = page.getByRole("main");
   for (const text of [...decision.labels, decision.action, decision.reason]) {
     await expect(main).not.toContainText(text);
@@ -62,13 +64,14 @@ test("Tom's and Lena's feedback reach the worklist, Explain and the case list, a
     await expect(row.getByRole("cell", { name: decision.action, exact: true })).toBeVisible();
     await expect(row.getByRole("cell", { name: decision.reason, exact: true })).toBeVisible();
   }
-  await expect(lenaRow.getByRole("cell", { name: "None", exact: true })).toBeVisible();
+  await expect(lenaRow.getByRole("cell", { name: "No case", exact: true })).toBeVisible();
   const tomCase = await numberIn(tomRow.getByRole("link", { name: /^C-\d+$/ }));
   const tomItem = await numberIn(tomRow.getByRole("link", { name: /^F-\d+$/ }));
 
   await tomRow.getByRole("link", { name: tomItem, exact: true }).click();
-  await page.getByText("Explain", { exact: true }).click();
-  const explain = page.getByRole("group");
+  // Open on arrival, with no click.
+  const explain = page.getByRole("group").filter({ hasText: "Explain" });
+  await expect(explain).toHaveAttribute("open", "");
   await expect(explain.getByText("Rule 1", { exact: true })).toBeVisible();
   await expect(explain).toContainText('Billing from "charged"');
   await expect(explain).toContainText("Negative from the rating 1");
@@ -92,11 +95,14 @@ test("Tom's and Lena's feedback reach the worklist, Explain and the case list, a
   await page.getByRole("button", { name: "Assign" }).click();
   await expect(view.owner).toHaveText("Maya Chen");
   await expect(view.ownerChoice).toHaveValue("Maya Chen");
+  // Shown after the page has taken the new owner, so the line outlives that refresh.
+  await expect(view.outcome("Assigned to Maya Chen")).toBeVisible();
 
   await page.getByRole("button", { name: "Move to In progress" }).click();
   await expect(view.currentStage).toHaveText("In progress");
   await expect(view.moves).toHaveText(["Move to New", "Move to Resolved"]);
   await expect(view.owner).toHaveText("Maya Chen");
+  await expect(view.outcome("Moved to In progress")).toBeVisible();
 
   await page.getByRole("link", { name: tomItem, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Feedback item ${tomItem}` })).toBeVisible();

@@ -3,9 +3,14 @@ import { SENTIMENT_LABELS, THEME_LABELS, URGENCY_LABELS } from "@/lib/domain";
 import type { Labels } from "@/server/classifier/types";
 import styles from "./decision.module.css";
 
-export function LabelBadges({ theme, sentiment, urgency }: Labels) {
+type LabelBadgesProps = Labels & {
+  stacked?: boolean;
+};
+
+// Stacked, one badge a line in a fixed order, so a list's rows line up instead of wrapping unevenly.
+export function LabelBadges({ theme, sentiment, urgency, stacked = false }: LabelBadgesProps) {
   return (
-    <ul aria-label="Labels" className={styles.labels}>
+    <ul aria-label="Labels" className={stacked ? `${styles.labels} ${styles.stacked}` : styles.labels}>
       <li>
         <Badge>{THEME_LABELS[theme]}</Badge>
       </li>

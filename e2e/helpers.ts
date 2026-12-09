@@ -56,6 +56,7 @@ export function caseView(page: Page) {
     owner: page.locator('dt:text-is("Owner") + dd'),
     ownerChoice: page.getByRole("combobox", { name: "Owner" }),
     moves: page.getByRole("button", { name: /^Move to / }),
+    outcome: (text: string) => page.getByRole("status").filter({ hasText: text }),
   };
 }
 

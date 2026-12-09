@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { CASE_STATUSES, STAFF } from "@/lib/domain";
+import { CASE_STATUS_LABELS, CASE_STATUSES, STAFF } from "@/lib/domain";
 import { parseRouteNumber } from "@/lib/format";
 import { requireAnalyst, requireLocalChange } from "@/server/auth/session";
 import { setCaseOwner, setCaseStatus } from "@/server/db/case-writes";
 import { getDb } from "@/server/db/client";
 
-export type CaseChangeState = { status: "idle" } | { status: "error"; message: string };
+export type CaseChangeState =
+  | { status: "idle" }
+  | { status: "changed"; message: string }
+  | { status: "error"; message: string };
 
 const REFUSED: CaseChangeState = {
   status: "error",
@@ -37,7 +40,7 @@ export async function assignCase(_prev: CaseChangeState, form: FormData): Promis
   if (!oneOf(STAFF, owner)) return REFUSED;
   if (setCaseOwner(getDb(), caseNumber, owner) === "not_found") return REFUSED;
   revalidatePath("/", "layout");
-  return { status: "idle" };
+  return { status: "changed", message: `Assigned to ${owner}` };
 }
 
 export async function changeCaseStatus(_prev: CaseChangeState, form: FormData): Promise<CaseChangeState> {
@@ -48,5 +51,5 @@ export async function changeCaseStatus(_prev: CaseChangeState, form: FormData): 
   if (caseNumber === null || !oneOf(CASE_STATUSES, status)) return REFUSED;
   if (setCaseStatus(getDb(), caseNumber, status) === "not_found") return REFUSED;
   revalidatePath("/", "layout");
-  return { status: "idle" };
+  return { status: "changed", message: `Moved to ${CASE_STATUS_LABELS[status]}` };
 }

@@ -267,14 +267,18 @@ describe("case actions", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it.each<[string, "owner" | "status", CaseAction, string]>([
-    ["assignCase", "owner", assignCase, "Ravi Menon"],
-    ["changeCaseStatus", "status", changeCaseStatus, "resolved"],
-  ])("%s with a session sets the case's %s, leaves other cases and refreshes every page", async (_, field, action, value) => {
+  it.each<[string, "owner" | "status", CaseAction, string, string]>([
+    ["assignCase", "owner", assignCase, "Ravi Menon", "Assigned to Ravi Menon"],
+    ["changeCaseStatus", "status", changeCaseStatus, "resolved", "Moved to Resolved"],
+    ["changeCaseStatus", "status", changeCaseStatus, "in_progress", "Moved to In progress"],
+  ])("%s with a session sets the case's %s, says what changed, leaves other cases and refreshes every page", async (_, field, action, value, message) => {
     signIn();
     const decoyBefore = allCases().find((row) => row.number === decoy);
 
-    expect(await action(IDLE, form({ caseNumber: String(target), [field]: value }))).toStrictEqual(IDLE);
+    expect(await action(IDLE, form({ caseNumber: String(target), [field]: value }))).toStrictEqual({
+      status: "changed",
+      message,
+    });
     expect(db.select().from(cases).where(eq(cases.number, target)).get()?.[field]).toBe(value);
     expect(allCases().find((row) => row.number === decoy)).toEqual(decoyBefore);
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");

@@ -19,6 +19,8 @@ const RATINGS = Array.from({ length: HIGHEST_RATING - LOWEST_RATING + 1 }, (_, i
   String(LOWEST_RATING + i),
 );
 
+const RATING_HINT_ID = "feedback-rating-hint";
+
 const fieldId = (field: Field) => `feedback-${field}`;
 const errorId = (field: Field) => `feedback-${field}-error`;
 
@@ -116,10 +118,15 @@ function ChannelField({ value, error }: ChoiceFieldProps) {
   );
 }
 
+// The scale's meaning is a description, so each choice's own name stays its bare number.
 function RatingField({ value, error }: ChoiceFieldProps) {
+  const describedBy = error ? `${RATING_HINT_ID} ${errorId("rating")}` : RATING_HINT_ID;
   return (
-    <fieldset className={styles.field} {...errorProps("rating", error)}>
+    <fieldset className={styles.field} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
       <legend className={styles.label}>Rating</legend>
+      <p id={RATING_HINT_ID} className={styles.hint}>
+        {`${LOWEST_RATING} = poor, ${HIGHEST_RATING} = great`}
+      </p>
       <div className={styles.choices}>
         <label className={styles.choice}>
           <input type="radio" name="rating" value="" defaultChecked={value === ""} />
@@ -137,13 +144,17 @@ function RatingField({ value, error }: ChoiceFieldProps) {
   );
 }
 
+// Nothing the rules worked out is shown here: the customer sees no number, label or action.
 function Confirmation({ ref }: { ref: RefObject<HTMLDivElement | null> }) {
   return (
-    <div ref={ref} role="status" tabIndex={-1}>
-      <p className={styles.confirmation}>Thank you for your feedback. We read every message.</p>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load renders a new form with a new submission id, where a client-side link would keep this confirmation's state */}
-      <a href="/">Leave more feedback</a>
-    </div>
+    <>
+      <h1 className={styles.pageTitle}>{"Thanks, we've got it"}</h1>
+      <div ref={ref} role="status" tabIndex={-1}>
+        <p className={styles.confirmation}>Thank you for your feedback. We read every message.</p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load renders a new form with a new submission id, where a client-side link would keep this confirmation's state */}
+        <a href="/">Leave more feedback</a>
+      </div>
+    </>
   );
 }
 
