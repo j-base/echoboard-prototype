@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { failureText } from "@/lib/failure-text";
 import { dataFilePath } from "@/server/db/client";
 import { ensureDatabase } from "@/server/seed/ensure-database";
 import { SEED_ITEMS } from "@/server/seed/seed-items";
@@ -17,6 +18,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(`Setup failed: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Setup failed: ${failureText(error)}`);
   process.exit(1);
 });

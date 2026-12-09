@@ -19,6 +19,7 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { failureText } from "@/lib/failure-text";
 import { hasSeedComplete, openDatabase } from "@/server/db/client";
 import { META_KEYS, meta } from "@/server/db/schema";
 import { intake } from "@/server/intake/intake";
@@ -329,9 +330,7 @@ describe("ensureDatabase", () => {
 
     const failure: unknown = await ensureDatabase(path).catch((error: unknown) => error);
 
-    const said = [failure, failure instanceof Error ? failure.cause : undefined]
-      .map((error) => (error instanceof Error ? error.message : ""))
-      .join(" / ");
+    const said = failureText(failure);
     expect(said).toContain("database or disk is full");
     expect(said).not.toContain("ROLLBACK");
   });
