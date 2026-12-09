@@ -53,11 +53,22 @@ function MoveButtons({ status }: { status: CaseStatus }) {
 type CaseForm = "assign" | "move";
 type SeenOutcomes = { assign: CaseChangeState; move: CaseChangeState; latest: CaseForm | null };
 
+// A form the browser posts itself, with script off or before the page's script has loaded, comes back
+// with its outcome already in the first draw. One press posts one form, so at most one outcome is there.
+function postedForm(assignState: CaseChangeState, moveState: CaseChangeState): CaseForm | null {
+  if (assignState.status !== "idle") return "assign";
+  return moveState.status !== "idle" ? "move" : null;
+}
+
 // Each form keeps its own last outcome, but only the newer of the two is shown: the older may no longer
 // hold, such as an owner a later move's refresh shows replaced from elsewhere, or an ask for a person
 // after a move has landed. Every outcome arrives as a new object, so the one that changed is the newer.
 function useLatestOutcome(assignState: CaseChangeState, moveState: CaseChangeState): CaseForm | null {
-  const [seen, setSeen] = useState<SeenOutcomes>({ assign: assignState, move: moveState, latest: null });
+  const [seen, setSeen] = useState<SeenOutcomes>(() => ({
+    assign: assignState,
+    move: moveState,
+    latest: postedForm(assignState, moveState),
+  }));
   if (seen.assign === assignState && seen.move === moveState) return seen.latest;
   const latest = seen.move === moveState ? "assign" : "move";
   setSeen({ assign: assignState, move: moveState, latest });

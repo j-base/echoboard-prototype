@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { caseView, logIn } from "../helpers";
+import { caseView, confirmation, logIn, submit, uniqueTag } from "../helpers";
 
 // A seed complaint whose case starts new and unowned; no other spec moves this case.
 const SEED_MESSAGE = "The ceramic vase is damaged at the base and leaks. Very disappointed.";
@@ -48,4 +48,44 @@ test("Assign with no person chosen asks for one and leaves the case unowned", as
   await expect(page.getByRole("alert").filter({ hasText: NO_OWNER_CHOSEN })).toBeVisible();
   await page.reload();
   await expect(view.owner).toHaveText("Unassigned");
+});
+
+// With script off the browser posts each form itself and the page comes back already holding the
+// outcome, as it does for a press made before the page's script has loaded.
+test.describe("with script off", () => {
+  test.use({ javaScriptEnabled: false });
+
+  // A case of each test's own, so the seed case stays as the tests above expect to find it.
+  test.beforeEach(async ({ page }) => {
+    const message = `I was charged twice for my order and need it fixed urgently ${uniqueTag()}`;
+    await submit(page, { message, rating: 1 });
+    await expect(confirmation(page)).toBeVisible();
+    await page.goto("/feedback");
+    await page.locator("[data-item]").filter({ hasText: message }).getByRole("link", { name: /^C-\d+$/ }).click();
+    await expect(caseView(page).owner).toHaveText("Unassigned");
+  });
+
+  test("Assign with no person chosen asks for one and leaves the case unowned", async ({ page }) => {
+    await page.getByRole("button", { name: "Assign" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: NO_OWNER_CHOSEN })).toBeVisible();
+    await expect(caseView(page).owner).toHaveText("Unassigned");
+  });
+
+  test("Assign with a person chosen shows the new owner and says so", async ({ page }) => {
+    const view = caseView(page);
+    await view.ownerChoice.selectOption("Ravi Menon");
+    await page.getByRole("button", { name: "Assign" }).click();
+
+    await expect(view.outcome("Assigned to Ravi Menon")).toBeVisible();
+    await expect(view.owner).toHaveText("Ravi Menon");
+  });
+
+  test("a move shows the new stage and says so", async ({ page }) => {
+    const view = caseView(page);
+    await page.getByRole("button", { name: "Move to In progress" }).click();
+
+    await expect(view.outcome("Moved to In progress")).toBeVisible();
+    await expect(view.currentStage).toHaveText("In progress");
+  });
 });
