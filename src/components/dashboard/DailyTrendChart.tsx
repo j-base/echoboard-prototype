@@ -11,7 +11,7 @@ const heightOf = (value: number, top: number) => `${(value / top) * FULL_HEIGHT_
 
 type DailyTrendChartProps = {
   daily: DashboardCounts["daily"];
-  /** Marks the range's last day as still under way when it is today. */
+  /** Marks this day as still under way wherever it falls in the range. */
   today: LocalDate;
 };
 
@@ -20,14 +20,14 @@ export function DailyTrendChart({ daily, today }: DailyTrendChartProps) {
   if (daily.length === 0) return null;
   const ticks = axisTicks(Math.max(...daily.map(({ count }) => count)));
   const top = ticks[ticks.length - 1];
-  const labelled = labelledDays(daily.map(({ day }) => day));
+  const labelled = labelledDays(daily.map(({ day }) => day), today);
   const last = daily.length - 1;
-  const endsToday = daily[last].day === today;
+  const hasToday = daily.some(({ day }) => day === today);
   const columns: CSSProperties = { gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` };
   const caption = chartCaption(daily);
   const summary =
     `Items per day from ${formatDay(daily[0].day)} to ${formatDay(daily[last].day)}: ${caption}` +
-    (endsToday ? ". The last day is today, still under way" : "");
+    (hasToday ? `. Today, ${formatDay(today)}, is still under way` : "");
 
   return (
     <>
@@ -44,8 +44,8 @@ export function DailyTrendChart({ daily, today }: DailyTrendChartProps) {
           {ticks.map((tick) => (
             <span key={tick} className={styles.gridline} style={{ bottom: heightOf(tick, top) }} />
           ))}
-          {daily.map(({ day, count }, i) => {
-            const isToday = endsToday && i === last;
+          {daily.map(({ day, count }) => {
+            const isToday = day === today;
             return (
               <div
                 key={day}
@@ -68,7 +68,7 @@ export function DailyTrendChart({ daily, today }: DailyTrendChartProps) {
             <span key={day} className={styles.dayLabel}>
               {labelled[i] ? (
                 <span className={styles.dayLabelText}>
-                  {endsToday && i === last ? "Today" : formatShortDay(day)}
+                  {day === today ? "Today" : formatShortDay(day)}
                 </span>
               ) : null}
             </span>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addDays, today } from "@/lib/local-date";
 import { confirmation, logIn, readCount, submit, uniqueTag } from "../helpers";
 
 const WRONG_ORDER = "The from date must be on or before the to date.";
@@ -61,6 +62,19 @@ test("after a return through the rail, all dates and the last 7 days count Tom's
     today: before.today + 2,
   });
   await expect(page.locator("[data-day]").last()).toHaveAttribute("data-today", "true");
+  await expect(page.getByText("Today", { exact: true })).toBeVisible();
+});
+
+// Three days either side, so today stays inside the range and short of its end even across midnight.
+test("chosen dates that run past today mark today's bar where it falls and label it Today", async ({ page }) => {
+  await logIn(page);
+  const now = today();
+  await page.goto(`/dashboard?range=custom&from=${addDays(now, -3)}&to=${addDays(now, 3)}`);
+
+  const days = page.locator("[data-day]");
+  await expect(days).toHaveCount(DAYS_IN_RANGE);
+  await expect(page.locator("[data-today]")).toHaveCount(1);
+  await expect(days.last()).not.toHaveAttribute("data-today");
   await expect(page.getByText("Today", { exact: true })).toBeVisible();
 });
 

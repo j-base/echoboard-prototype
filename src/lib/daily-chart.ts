@@ -12,10 +12,13 @@ const DECADE = 10;
 // Every date fits under its day up to a week, even in the narrowest two-column card.
 const EVERY_DAY_UP_TO = 7;
 const MONDAY = 1;
+const DAYS_PER_WEEK = 7;
 // On a long range the first and last dates are wider than their day; a date nearer them than this
 // share of the range would overlap one in the narrowest card. Positions scale with the range, so a share does.
 const END_GAP_SHARE = 0.18;
-const MAX_LABELS_BETWEEN = 6;
+// The narrowest card's plot is about 354px and a date such as "28 May" about 40px wide, so dates closer
+// than this share of the range would touch.
+const MIN_LABEL_SHARE = 0.12;
 
 function tickStep(top: number): number {
   for (let decade = 1; ; decade *= DECADE) {
@@ -32,16 +35,23 @@ export function axisTicks(topCount: number): number[] {
   return Array.from({ length: steps + 1 }, (_, i) => i * step);
 }
 
-/** Which days get a date under them: every day of a week, else the ends and Mondays clear of them. */
-export function labelledDays(days: readonly LocalDate[]): boolean[] {
+/**
+ * Which days get a date under them: every day of a week, else the ends, today and the Mondays clear of
+ * them, thinned to evenly spaced weeks. Today's date takes the place of anything too close to it.
+ */
+export function labelledDays(days: readonly LocalDate[], today: LocalDate): boolean[] {
   if (days.length <= EVERY_DAY_UP_TO) return days.map(() => true);
   const last = days.length - 1;
-  const gap = Math.ceil(days.length * END_GAP_SHARE);
+  const endGap = Math.ceil(days.length * END_GAP_SHARE);
+  const labelGap = Math.ceil(days.length * MIN_LABEL_SHARE);
+  const todayAt = days.indexOf(today);
+  const clearOfToday = (i: number) => todayAt === -1 || Math.abs(i - todayAt) >= labelGap;
   const mondays = days.flatMap((day, i) =>
-    i >= gap && i <= last - gap && startOfDay(day).getDay() === MONDAY ? [i] : [],
+    i >= endGap && i <= last - endGap && startOfDay(day).getDay() === MONDAY ? [i] : [],
   );
-  const stride = Math.ceil(mondays.length / MAX_LABELS_BETWEEN);
-  const kept = new Set([0, last, ...mondays.filter((_, k) => k % stride === 0)]);
+  const stride = Math.ceil(labelGap / DAYS_PER_WEEK);
+  const kept = new Set([0, last, ...mondays.filter((_, k) => k % stride === 0)].filter(clearOfToday));
+  if (todayAt !== -1) kept.add(todayAt);
   return days.map((_, i) => kept.has(i));
 }
 
