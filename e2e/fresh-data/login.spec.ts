@@ -14,7 +14,7 @@ async function sumOfCounts(counts: readonly Locator[], attribute?: string): Prom
   return sum;
 }
 
-test("the demo login opens the dashboard on every day with the 50 seed items by theme, by sentiment and on 43 daily trend points", async ({
+test("the demo login opens the dashboard on all dates with the 50 seed items by theme, by sentiment and on 43 daily trend bars", async ({
   page,
 }) => {
   await logIn(page);
@@ -25,9 +25,9 @@ test("the demo login opens the dashboard on every day with the 50 seed items by 
   expect(await sumOfCounts(THEMES.map((theme) => page.getByTestId(`count-theme-${theme}`)))).toBe(SEED_ITEMS);
   expect(await sumOfCounts(SENTIMENTS.map((value) => page.getByTestId(`count-sentiment-${value}`)))).toBe(SEED_ITEMS);
 
-  const points = page.locator("[data-day]");
-  await expect(points).toHaveCount(SEED_DAYS);
-  expect(await sumOfCounts(await points.all(), "data-count")).toBe(SEED_ITEMS);
+  const bars = page.locator("[data-day]");
+  await expect(bars).toHaveCount(SEED_DAYS);
+  expect(await sumOfCounts(await bars.all(), "data-count")).toBe(SEED_ITEMS);
 });
 
 test("a wrong password stays on the login page with the error, a cleared password and no session", async ({

@@ -7,7 +7,7 @@ import styles from "./dashboard.module.css";
 
 // The select lists the choices in this key order, which holds while no key reads as a whole number.
 const RANGE_LABELS: Readonly<Record<RangeChoice, string>> = {
-  all: "Every day",
+  all: "All dates",
   "7d": "Last 7 days",
   "30d": "Last 30 days",
   custom: "Chosen dates",

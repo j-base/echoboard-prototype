@@ -69,7 +69,7 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .bars {
@@ -119,32 +119,84 @@
   text-align: right;
 }
 
-.trend {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+.chartCaption {
+  margin: 0 0 12px;
+  color: var(--eb-muted);
 }
 
-.trendAxis {
-  stroke: var(--eb-border);
-  stroke-width: 1;
-}
-
-.trendLine {
-  fill: none;
-  stroke: var(--eb-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.trendPoint {
-  fill: var(--eb-accent);
-}
-
-.trendLabel {
-  fill: var(--eb-text);
+/* The plot's end padding leaves room for a last date wider than its day. */
+.dailyChart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 160px auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding-inline-end: 8px;
   font-size: 12px;
+  line-height: 16px;
+  color: var(--eb-muted);
+}
+
+.yAxis {
+  position: relative;
+  min-width: 16px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  display: grid;
+}
+
+.gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--eb-border);
+}
+
+/* The whole day's column carries the hover title, a larger target than a short bar. */
+.slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar {
+  width: 65%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--eb-accent);
+}
+
+/* Today is only part done, so its bar is drawn lighter rather than read as a drop. */
+.todayBar {
+  background: color-mix(in srgb, var(--eb-accent) 35%, var(--eb-card));
+  box-shadow: inset 0 0 0 1px var(--eb-accent);
+}
+
+.dayLabels {
+  grid-column: 2;
+  display: grid;
+}
+
+.dayLabel {
+  position: relative;
+  height: 16px;
+}
+
+.dayLabelText {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 @media (width < 1000px) {

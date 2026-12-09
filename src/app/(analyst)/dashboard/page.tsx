@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { CountTiles } from "@/components/dashboard/CountTiles";
+import { DailyTrendChart } from "@/components/dashboard/DailyTrendChart";
 import styles from "@/components/dashboard/dashboard.module.css";
 import { DateRangeControl } from "@/components/dashboard/DateRangeControl";
 import { ThemeBars } from "@/components/dashboard/ThemeBars";
-import { TrendLine } from "@/components/dashboard/TrendLine";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Card } from "@/components/ui/Card";
 import ui from "@/components/ui/ui.module.css";
@@ -25,7 +25,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const params = await searchParams;
   const query = { range: first(params.range), from: first(params.from), to: first(params.to) };
   const db = getDb();
-  const range = parseDateRange(query, today(), firstItemDay(db));
+  const currentDay = today();
+  const range = parseDateRange(query, currentDay, firstItemDay(db));
   const header = (
     <PageHeader title="Dashboard" actions={<DateRangeControl range={range} typed={query} />} />
   );
@@ -51,7 +52,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <ThemeBars byTheme={counts.byTheme} />
         </Card>
         <Card title="Daily trend">
-          <TrendLine daily={counts.daily} />
+          <DailyTrendChart daily={counts.daily} today={currentDay} />
         </Card>
       </div>
     </>

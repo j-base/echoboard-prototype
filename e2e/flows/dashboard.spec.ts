@@ -33,12 +33,12 @@ async function lastSevenDayFigures(page: Page) {
   };
 }
 
-test("after a return through the rail, every day and the last 7 days count Tom's and Lena's new items", async ({
+test("after a return through the rail, all dates and the last 7 days count Tom's and Lena's new items, on today's bar", async ({
   page,
   context,
 }) => {
   await logIn(page);
-  const everyDayTotal = await readCount(page.getByTestId("count-total"));
+  const allDatesTotal = await readCount(page.getByTestId("count-total"));
   await showLastSevenDays(page);
   const before = await lastSevenDayFigures(page);
 
@@ -52,7 +52,7 @@ test("after a return through the rail, every day and the last 7 days count Tom's
   await rail.getByRole("link", { name: "Dashboard" }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(dates(page)).toHaveValue("all");
-  expect(await readCount(page.getByTestId("count-total"))).toBe(everyDayTotal + 2);
+  expect(await readCount(page.getByTestId("count-total"))).toBe(allDatesTotal + 2);
   await expect(rail.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
   await showLastSevenDays(page);
   expect(await lastSevenDayFigures(page)).toEqual({
@@ -60,6 +60,8 @@ test("after a return through the rail, every day and the last 7 days count Tom's
     delivery: before.delivery + 1,
     today: before.today + 2,
   });
+  await expect(page.locator("[data-day]").last()).toHaveAttribute("data-today", "true");
+  await expect(page.getByText("Today", { exact: true })).toBeVisible();
 });
 
 test("chosen dates in the wrong order show the error, keep the choice and show no counts", async ({
