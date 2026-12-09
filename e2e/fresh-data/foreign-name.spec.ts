@@ -14,6 +14,7 @@ const PAGES = [
   { path: "/login", marker: "LoginForm" },
   { path: "/", marker: "submissionId" },
   { path: "/feedback", marker: "data-item" },
+  { path: "/no-such-page", marker: "There is no page at this address." },
 ];
 // The file the test server runs on (playwright.config.ts), opened read-only to count rows.
 const E2E_DB = ".data/e2e.db";
