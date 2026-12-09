@@ -99,9 +99,24 @@ function inspect(path: string): SetupOutcome {
   return "kept";
 }
 
-function migrateKept(db: Db, path: string, migrationsFolder: string): void {
+// The migrator runs ROLLBACK unguarded after a failed statement. When SQLite has already ended the
+// transaction itself (an I/O error, a full disk), that ROLLBACK throws, and its error would replace
+// the one that names the cause; with no transaction open there is nothing to undo, so it is skipped.
+function migrateNamingCause(db: Db, migrationsFolder: string): void {
+  const client = db.$client;
+  const prepare = client.prepare;
+  client.prepare = ((source: string) =>
+    prepare.call(client, source === "ROLLBACK" && !client.inTransaction ? "SELECT 1" : source)) as typeof prepare;
   try {
     migrate(db, { migrationsFolder });
+  } finally {
+    client.prepare = prepare;
+  }
+}
+
+function migrateKept(db: Db, path: string, migrationsFolder: string): void {
+  try {
+    migrateNamingCause(db, migrationsFolder);
   } catch {
     // Migrate reads the last applied migration before its BEGIN, so an overlapping start can apply
     // it first and fail this attempt; the retry then finds nothing pending. Each attempt rolls back.
@@ -109,7 +124,7 @@ function migrateKept(db: Db, path: string, migrationsFolder: string): void {
     // fails, and a drizzle-kit table rebuild runs again and records itself twice but copies rows
     // unchanged; a data UPDATE or INSERT would apply twice.
     try {
-      migrate(db, { migrationsFolder });
+      migrateNamingCause(db, migrationsFolder);
     } catch (cause) {
       throw new Error(
         `The data file ${path} could not be brought up to the latest migration (${causeMessage(cause)}); ` +
@@ -206,7 +221,7 @@ async function create(path: string, now: Date, migrationsFolder: string): Promis
   const staging = `${path}${STAGING_SUFFIX}-${randomBytes(STAGING_ID_BYTES).toString("hex")}`;
   const db = openDatabase(staging, { create: true, journal: "delete" });
   try {
-    migrate(db, { migrationsFolder });
+    migrateNamingCause(db, migrationsFolder);
     writeSessionSecret(db);
     await loadSeed(db, now);
     db.insert(schema.meta).values({ key: schema.META_KEYS.seedComplete, value: now.toISOString() }).run();

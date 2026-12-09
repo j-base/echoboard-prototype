@@ -308,6 +308,34 @@ describe("ensureDatabase", () => {
     expect(itemCount(path)).toBe(SEED_ITEMS.length);
   });
 
+  it.each<[string, (path: string) => Promise<void>]>([
+    ["a new file", async () => undefined],
+    ["a kept file", async (file) => {
+      expect(await ensureDatabase(file)).toBe("created");
+      forgetLatestMigration(file);
+    }],
+  ])("names the real cause when SQLite has itself ended the migration's transaction, for %s", async (_, prepareFile) => {
+    await prepareFile(path);
+    const prepare = Database.prototype.prepare;
+    // A full disk can end the transaction inside SQLite, so the migrator's own ROLLBACK finds none open.
+    const spy = vi.spyOn(Database.prototype, "prepare").mockImplementation(function (this: Database.Database, source) {
+      if (source.startsWith('INSERT INTO "__drizzle_migrations"')) {
+        this.exec("ROLLBACK");
+        throw new Error("database or disk is full");
+      }
+      return prepare.call(this, source);
+    });
+    onTestFinished(() => spy.mockRestore());
+
+    const failure: unknown = await ensureDatabase(path).catch((error: unknown) => error);
+
+    const said = [failure, failure instanceof Error ? failure.cause : undefined]
+      .map((error) => (error instanceof Error ? error.message : ""))
+      .join(" / ");
+    expect(said).toContain("database or disk is full");
+    expect(said).not.toContain("ROLLBACK");
+  });
+
   it("refuses a kept file whose rows cannot be checked after its upgrade, keeping the migration it ran once", async () => {
     expect(await ensureDatabase(path)).toBe("created");
     forgetLatestMigration(path);
