@@ -145,6 +145,7 @@ sequenceDiagram
 | E-26 | The form is open | A customer writes "The chocolate tin arrived with the wrong price." | Billing, as "price" ties with "arrived" and billing comes first, because "late" inside "chocolate" does not count (counted, delivery would win). Negative from "wrong", so medium. Rule 3 opens a case | FR-5, FR-7, FR-14 |
 | E-27 | The form is open | Tom gives his email as "tom@example" | The form refuses it, and nothing is saved | FR-12, FR-13 |
 | E-28 | The form is open | Tom double-clicks submit | One item is saved, and he sees one confirmation | FR-18a, FR-18b |
+| E-32 | Tom's form was saved, and the same form shows again | He types a different message and submits | The form says it was already sent and keeps his message, and nothing is saved; he submits again, and it is saved once | FR-18a, FR-18c |
 
 - **FR-5**: The classifier MUST set each label as its row in the first table says, using only the keywords in the second.
   - Reason: the seed and demo messages are written for these rules (KD-3).
@@ -363,6 +364,9 @@ The examples for these rules are under [Taking in feedback](#taking-in-feedback)
   - Covers: S-1
 - **FR-18b**: Once the page has loaded, the form MUST ignore further submits until its confirmation or a refusal shows.
   - Reason: a button that still works invites a second click; a click before the page has loaded still saves one item (FR-18a).
+  - Covers: S-1
+- **FR-18c**: A submission sent again with any detail changed from its saved item MUST be refused with a notice and never confirmed, keeping what was typed, so that sending it again saves it once as new feedback.
+  - Reason: a form shown again after its first send would otherwise thank the customer and drop the new message.
   - Covers: S-1
 
 ### Working the screens

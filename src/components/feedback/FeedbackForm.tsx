@@ -28,6 +28,14 @@ function problemCount(count: number): string {
     : `There are ${count} problems with your feedback.`;
 }
 
+function bannerFor(state: Exclude<FeedbackFormState, { status: "idle" | "saved" }>): string {
+  if (state.status === "failed") return "We could not save your feedback. Please try again.";
+  if (state.status === "already_sent") {
+    return "This form was already sent, so this message was not saved. Press Send feedback to send it as new feedback.";
+  }
+  return problemCount(Object.keys(state.errors).length);
+}
+
 function Required() {
   return (
     <span aria-hidden="true" className={styles.required}>
@@ -140,7 +148,8 @@ function Confirmation({ ref }: { ref: RefObject<HTMLDivElement | null> }) {
 }
 
 // The server is the only validator. React clears a form after its action, so a refused or
-// failed submission's values come back from the server and refill the fields as their defaults.
+// failed submission's values come back from the server and refill the fields as their defaults,
+// with the submission id the next send uses.
 export function FeedbackForm({ submissionId }: { submissionId: string }) {
   const [state, formAction] = useActionState(submitFeedback, INITIAL_STATE);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -154,11 +163,8 @@ export function FeedbackForm({ submissionId }: { submissionId: string }) {
   if (state.status === "saved") return <Confirmation ref={confirmationRef} />;
 
   const errors = state.status === "invalid" ? state.errors : {};
-  const values = state.status === "invalid" || state.status === "failed" ? state.values : NO_VALUES;
-  const bannerText =
-    state.status === "failed"
-      ? "We could not save your feedback. Please try again."
-      : problemCount(Object.keys(errors).length);
+  const values = state.status === "idle" ? NO_VALUES : state.values;
+  const nextSubmissionId = state.status === "idle" ? submissionId : state.submissionId;
 
   return (
     <>
@@ -167,10 +173,10 @@ export function FeedbackForm({ submissionId }: { submissionId: string }) {
       <form action={formAction} noValidate>
         {state.status !== "idle" ? (
           <div ref={bannerRef} role="alert" tabIndex={-1} className={styles.banner}>
-            {bannerText}
+            {bannerFor(state)}
           </div>
         ) : null}
-        <input type="hidden" name="submissionId" value={submissionId} />
+        <input type="hidden" name="submissionId" value={nextSubmissionId} />
         <div className={styles.fieldRow}>
           <TextField
             field="name"

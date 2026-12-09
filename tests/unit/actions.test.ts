@@ -22,12 +22,15 @@ const fake = vi.hoisted(() => {
   return {
     Redirect,
     jar: new Map<string, { value: string; options: unknown }>(),
+    cookieReads: { count: 0 },
+    host: { current: null as string | null },
     db: { current: undefined as unknown },
   };
 });
 
 vi.mock("next/headers", () => ({
-  cookies: async () => ({
+  headers: async () => ({ get: (name: string) => (name === "host" ? fake.host.current : null) }),
+  cookies: async () => (fake.cookieReads.count++, {
     get: (name: string) => {
       const cookie = fake.jar.get(name);
       return cookie && { name, value: cookie.value };
@@ -50,6 +53,9 @@ vi.mock("@/server/db/client", async (importOriginal) => ({
 const COOKIE = "echoboard_session";
 const IDLE = { status: "idle" } as const;
 const CHANGE_REFUSED = "That change could not be made. Reload the page and try again.";
+const NO_OWNER_CHOSEN = "Choose a person, then press Assign.";
+const NOT_LOCAL = "Echoboard answers only at its own address on this computer, such as http://127.0.0.1:3000.";
+const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 32 random bytes give a token of the right shape, so its refusal comes from the signature check, not the shape check.
 const MADE_UP_TOKEN = `${randomBytes(32).toString("base64url")}.${randomBytes(32).toString("base64url")}`;
 const FEEDBACK_VALUES = {
@@ -60,7 +66,7 @@ const FEEDBACK_VALUES = {
   channel: "web",
 };
 const FEEDBACK = { submissionId: "5c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", ...FEEDBACK_VALUES };
-const FAILED = { status: "failed", values: FEEDBACK_VALUES };
+const FAILED = { status: "failed", values: FEEDBACK_VALUES, submissionId: FEEDBACK.submissionId };
 
 type CaseAction = (prev: CaseChangeState, form: FormData) => Promise<CaseChangeState>;
 
@@ -70,6 +76,8 @@ beforeEach(() => {
   db = createTestDb();
   fake.db.current = db;
   fake.jar.clear();
+  fake.cookieReads.count = 0;
+  fake.host.current = "127.0.0.1:3000";
   vi.mocked(revalidatePath).mockClear();
 });
 
@@ -132,18 +140,42 @@ describe("submitFeedback", () => {
       status: "invalid",
       errors: { message: "Enter your message.", email: "Enter an email address like name@example.com." },
       values: { message: "   ", name: "Lena Brandt", email: "lena at example", rating: "5", channel: "web" },
+      submissionId: FEEDBACK.submissionId,
     });
     expect(db.select().from(feedbackItems).all()).toEqual([]);
   });
 
-  it.each<[string, () => FormData]>([
-    ["the classifier refuses", () => {
-      vi.spyOn(KeywordClassifier.prototype, "classify").mockRejectedValue(new Error("unavailable"));
-      return form(FEEDBACK);
-    }],
-    ["only the submission id, which no field shows, is refused", () => form({ ...FEEDBACK, submissionId: "resend-1" })],
-  ])("answers { status: 'failed' } with the values as typed when %s", async (_, make) => {
-    expect(await submitFeedback(IDLE, make())).toStrictEqual(FAILED);
+  it("answers { status: 'failed' } with the values and submission id as sent when the classifier refuses", async () => {
+    vi.spyOn(KeywordClassifier.prototype, "classify").mockRejectedValue(new Error("unavailable"));
+
+    expect(await submitFeedback(IDLE, form(FEEDBACK))).toStrictEqual(FAILED);
+  });
+
+  it.each<[string, Record<string, string>, Record<string, string>, string]>([
+    ["malformed", { submissionId: "resend-1" }, FEEDBACK_VALUES, "failed"],
+    ["missing", {}, FEEDBACK_VALUES, "failed"],
+    ["malformed, beside a field error", { submissionId: "resend-1" }, { ...FEEDBACK_VALUES, name: " " }, "invalid"],
+  ])("hands back a fresh submission id when the one sent is %s, so the next send saves", async (_, id, values, status) => {
+    const shown = await submitFeedback(IDLE, form({ ...id, ...values }));
+
+    expect(shown).toMatchObject({ status, values, submissionId: expect.stringMatching(UUID_FORM) });
+    if (!("submissionId" in shown)) throw new Error("no submission id handed back");
+    expect(db.select().from(feedbackItems).all()).toEqual([]);
+    expect(await submitFeedback(IDLE, form({ ...FEEDBACK_VALUES, submissionId: shown.submissionId }))).toStrictEqual({ status: "saved" });
+  });
+
+  it("refuses a used submission id sent with a different message, keeping the values and handing out a fresh id that then saves", async () => {
+    await submitFeedback(IDLE, form(FEEDBACK));
+    const changed = { ...FEEDBACK_VALUES, message: "Also, the lid was missing." };
+
+    const refused = await submitFeedback(IDLE, form({ ...changed, submissionId: FEEDBACK.submissionId }));
+
+    expect(refused).toStrictEqual({ status: "already_sent", values: changed, submissionId: expect.stringMatching(UUID_FORM) });
+    if (refused.status !== "already_sent") throw new Error("not refused");
+    expect(refused.submissionId).not.toBe(FEEDBACK.submissionId);
+    expect(db.select().from(feedbackItems).all().map((item) => item.message)).toEqual([FEEDBACK.message]);
+    expect(await submitFeedback(IDLE, form({ ...changed, submissionId: refused.submissionId }))).toStrictEqual({ status: "saved" });
+    expect(db.select().from(feedbackItems).all().map((item) => item.message)).toEqual([FEEDBACK.message, changed.message]);
   });
 
   it("answers { status: 'failed' } with the values as typed when intake throws, and logs the cause on the server", async () => {
@@ -258,6 +290,43 @@ describe("case actions", () => {
       message: CHANGE_REFUSED,
     });
     expect(allCases()).toEqual(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("with a session, answers Assign with no person chosen by asking for one, leaving the case unowned", async () => {
+    signIn();
+    const before = allCases();
+
+    expect(await assignCase(IDLE, form({ caseNumber: String(target), owner: "" }))).toStrictEqual({
+      status: "error",
+      message: NO_OWNER_CHOSEN,
+    });
+    expect(allCases()).toEqual(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("every action, for a request addressed to a name other than this computer's own", () => {
+  it.each<[string, (sent: FormData) => Promise<unknown>, Record<string, string>]>([
+    ["submitFeedback", (sent) => submitFeedback(IDLE, sent), { ...FEEDBACK, submissionId: randomUUID() }],
+    ["logIn", (sent) => logIn(IDLE, sent), { username: DEMO_USERNAME, password: DEMO_PASSWORD }],
+    ["signOut", () => signOut(), {}],
+    ["assignCase", (sent) => assignCase(IDLE, sent), { caseNumber: "1", owner: "Ravi Menon" }],
+    ["changeCaseStatus", (sent) => changeCaseStatus(IDLE, sent), { caseNumber: "1", status: "resolved" }],
+  ])("%s refuses before reading the session or the form, and writes nothing", async (_, action, fields) => {
+    await openCase();
+    const token = signIn();
+    const before = { items: db.select().from(feedbackItems).all(), cases: allCases(), sessions: db.select().from(sessions).all() };
+    const sent = form(fields);
+    const read = vi.spyOn(sent, "get");
+    fake.host.current = "rebound.example:3000";
+
+    await expect(action(sent)).rejects.toThrow(NOT_LOCAL);
+    expect(read).not.toHaveBeenCalled();
+    expect(fake.cookieReads.count).toBe(0);
+    expect({ items: db.select().from(feedbackItems).all(), cases: allCases(), sessions: db.select().from(sessions).all() }).toEqual(before);
+    expect([...fake.jar.keys()]).toEqual([COOKIE]);
+    expect(fake.jar.get(COOKIE)?.value).toBe(token);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

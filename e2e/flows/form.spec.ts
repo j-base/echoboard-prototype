@@ -3,6 +3,8 @@ import { confirmation, fillForm, logIn, readCount, submit, uniqueTag } from "../
 
 const ONE_PROBLEM = "There is 1 problem with your feedback.";
 const NOT_SAVED = "We could not save your feedback. Please try again.";
+const ALREADY_SENT =
+  "This form was already sent, so this message was not saved. Press Send feedback to send it as new feedback.";
 
 const textbox = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 const banner = (page: Page) => page.getByRole("alert").filter({ hasText: ONE_PROBLEM });
@@ -108,4 +110,33 @@ test("a double-click on submit sends once, saves one item and keeps one confirma
   await expect(confirmation(page)).toBeVisible();
   expect(sends).toHaveLength(1);
   expect(await itemTotal(page)).toBe(before + 1);
+});
+
+test("a form sent again under its used submission id with a new message is refused, keeps the message and saves it once on the next press", async ({
+  page,
+}) => {
+  const submissionId = page.locator('input[name="submissionId"]');
+  const send = page.getByRole("button", { name: "Send feedback" });
+  const first = `Resend check ${uniqueTag()}`;
+  await fillForm(page, { message: first });
+  const used = await submissionId.inputValue();
+  await send.click();
+  await expect(confirmation(page)).toBeVisible();
+  const second = `Resend check ${uniqueTag()}`;
+  await fillForm(page, { message: second });
+  // Stands in for a form the browser shows again still holding the id it already sent.
+  await submissionId.evaluate((input: HTMLInputElement, id) => {
+    input.value = id;
+  }, used);
+  await send.click();
+
+  await expect(page.getByRole("alert").filter({ hasText: ALREADY_SENT })).toBeVisible();
+  await expect(confirmation(page)).toHaveCount(0);
+  await expect(textbox(page, "Message")).toHaveValue(second);
+  await send.click();
+  await expect(confirmation(page)).toBeVisible();
+
+  await page.goto("/feedback");
+  await expect(page.locator("[data-item]").filter({ hasText: second })).toHaveCount(1);
+  await expect(page.locator("[data-item]").filter({ hasText: first })).toHaveCount(1);
 });

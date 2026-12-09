@@ -17,12 +17,14 @@ export type RawSubmission = Record<"submissionId" | Field, unknown>;
 export type IntakeResult =
   | { status: "saved"; itemNumber: number; caseNumber: number | null; duplicate: boolean }
   | { status: "invalid"; errors: Partial<Record<Field, string>> }
+  | { status: "already_sent" }
   | { status: "refused" };
 
 type Decision = ReturnType<typeof decideAction>;
-type Saved = { itemNumber: number; caseNumber: number | null };
+type Saved = { itemNumber: number; caseNumber: number | null } & Pick<Submission, Field>;
 
 const REFUSED: IntakeResult = { status: "refused" };
+const ALREADY_SENT: IntakeResult = { status: "already_sent" };
 const FIELD_SET: ReadonlySet<PropertyKey> = new Set(FIELDS);
 
 const isField = (key: PropertyKey | undefined): key is Field =>
@@ -39,11 +41,26 @@ function fieldErrors(error: z.ZodError): Partial<Record<Field, string>> {
 
 function findSaved(db: Pick<Db, "select">, submissionId: string): Saved | undefined {
   return db
-    .select({ itemNumber: feedbackItems.number, caseNumber: cases.number })
+    .select({
+      itemNumber: feedbackItems.number,
+      caseNumber: cases.number,
+      message: feedbackItems.message,
+      name: feedbackItems.customerName,
+      email: feedbackItems.customerEmail,
+      rating: feedbackItems.rating,
+      channel: feedbackItems.channel,
+    })
     .from(feedbackItems)
     .leftJoin(cases, eq(cases.itemNumber, feedbackItems.number))
     .where(eq(feedbackItems.submissionId, submissionId))
     .get();
+}
+
+// One submission saves at most one item, so a resend is answered with the item it saved; the same
+// id with other details is different feedback that would otherwise be thanked and dropped.
+function answerResend(saved: Saved, s: Submission): IntakeResult {
+  if (!FIELDS.every((field) => saved[field] === s[field])) return ALREADY_SENT;
+  return { status: "saved", itemNumber: saved.itemNumber, caseNumber: saved.caseNumber, duplicate: true };
 }
 
 // A rejected promise or an answer outside the closed sets refuses the submission, with no retry.
@@ -113,10 +130,10 @@ function save(
       .returning({ number: feedbackItems.number })
       .get();
     if (!item) {
-      // A resend of the same submission was saved while this one was being classified.
+      // Another send under this submission id was saved while this one was being classified.
       const winner = findSaved(tx, s.submissionId);
       if (!winner) throw new Error(`submission ${s.submissionId} conflicted but no item holds it`);
-      return { status: "saved", ...winner, duplicate: true };
+      return answerResend(winner, s);
     }
     if (!OPENS_CASE.has(decision.action)) {
       return { status: "saved", itemNumber: item.number, caseNumber: null, duplicate: false };
@@ -135,7 +152,10 @@ function save(
   });
 }
 
-/** Validates, catches a resend, classifies, checks the answer, decides and saves, in that order. */
+/**
+ * Validates, catches a resend (refusing one whose details differ), classifies, checks the answer,
+ * decides and saves, in that order.
+ */
 export async function intake(
   db: Db,
   raw: RawSubmission,
@@ -146,7 +166,7 @@ export async function intake(
   const submission = parsed.data;
 
   const earlier = findSaved(db, submission.submissionId);
-  if (earlier) return { status: "saved", ...earlier, duplicate: true };
+  if (earlier) return answerResend(earlier, submission);
 
   const labels = await classify(opts.classifier ?? getClassifier(), submission);
   if (!labels) return REFUSED;

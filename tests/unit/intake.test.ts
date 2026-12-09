@@ -253,6 +253,51 @@ describe("intake", () => {
     expect(tables(db).cases).toHaveLength(2);
   });
 
+  it("answers a resend whose details match once the form's spaces and capitals are dropped with the first save", async () => {
+    const db = createTestDb();
+    const first = await intake(db, TOM, { classifier: answering(TOM_LABELS) });
+    const classifier = keywordClassifier();
+    const resend = { ...TOM, message: ` ${String(TOM.message)}\r\n`, name: " Tom Okafor ", rating: " 1 ", channel: "WEB" };
+
+    expect(await intake(db, resend, { classifier })).toEqual({ ...first, duplicate: true });
+    expect(classifier.classify).not.toHaveBeenCalled();
+    expect(tables(db).items).toHaveLength(1);
+  });
+
+  it.each<[field: string, change: Partial<RawSubmission>]>([
+    ["message", { message: "The lid was missing as well." }],
+    ["name", { name: "Thomas Okafor" }],
+    ["email", { email: "tom@example.org" }],
+    ["rating", { rating: "2" }],
+    ["rating, left unset", { rating: "" }],
+    ["channel", { channel: "email" }],
+  ])("refuses a used submission id sent with a different %s, classifying and saving nothing", async (_field, change) => {
+    const db = createTestDb();
+    await intake(db, TOM, { classifier: answering(TOM_LABELS) });
+    const before = tables(db);
+    const classifier = keywordClassifier();
+
+    expect(await intake(db, { ...TOM, ...change }, { classifier })).toEqual({ status: "already_sent" });
+    expect(classifier.classify).not.toHaveBeenCalled();
+    expect(tables(db)).toEqual(before);
+  });
+
+  it("saves only the first of one submission id sent at once with two different messages, refusing the other", async () => {
+    const db = createTestDb();
+    const classifier = keywordClassifier(SLOW_CLASSIFIER_MS);
+    const other = { ...TOM, message: "The lid was missing as well." };
+
+    const results = await Promise.all([intake(db, TOM, { classifier }), intake(db, other, { classifier })]);
+
+    expect(results).toEqual([
+      { status: "saved", itemNumber: 1, caseNumber: 1, duplicate: false },
+      { status: "already_sent" },
+    ]);
+    expect(classifier.classify).toHaveBeenCalledTimes(2);
+    expect(tables(db).items.map((item) => item.message)).toEqual([TOM.message]);
+    expect(tables(db).cases).toHaveLength(1);
+  });
+
   const NO_WORDS = { kind: "keywords", keywords: [] };
   it.each<[name: string, answer: () => Promise<unknown>]>([
     [
