@@ -264,6 +264,15 @@ describe("intake", () => {
     expect(tables(db).items).toHaveLength(1);
   });
 
+  it("answers an exact resend of a message holding a NUL character with the first save", async () => {
+    const db = createTestDb();
+    const sent = { ...TOM, message: "a\u0000b" };
+    const first = await intake(db, sent, { classifier: answering(TOM_LABELS) });
+
+    expect(await intake(db, sent, { classifier: answering(TOM_LABELS) })).toEqual({ ...first, duplicate: true });
+    expect(tables(db).items.map((item) => item.message)).toEqual([sent.message]);
+  });
+
   it.each<[field: string, change: Partial<RawSubmission>]>([
     ["message", { message: "The lid was missing as well." }],
     ["name", { name: "Thomas Okafor" }],
