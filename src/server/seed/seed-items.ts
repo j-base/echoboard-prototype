@@ -103,8 +103,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 12, daysAgo: 31, time: "20:05", rating: 5, channel: "web",
     name: "Lucas Moreau", email: "lucas.moreau@example.net",
-    message: "The new website makes it easy to compare rugs side by side.",
-    expect: { theme: "website", ...PRAISE },
+    message: "The jute rug is thick and well made, and the quality is better than I expected.",
+    expect: { theme: "product_quality", ...PRAISE },
   },
   {
     seq: 13, daysAgo: 30, time: "09:05", rating: 3, channel: "email",
@@ -129,8 +129,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 16, daysAgo: 28, time: "11:40", rating: null, channel: "chat",
     name: "Oliver Grant", email: "oliver.grant@example.com",
-    message: "Is there a way to save a wish list on the site without making an account?",
-    expect: { theme: "website", ...QUESTION },
+    message: "Will the courier carry a wardrobe upstairs, or only to the front door?",
+    expect: { theme: "delivery", ...QUESTION },
   },
   {
     seq: 17, daysAgo: 27, time: "08:20", rating: 1, channel: "phone",
@@ -271,8 +271,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 38, daysAgo: 9, time: "11:55", rating: 5, channel: "phone",
     name: "Kwame Boateng", email: "kwame.boateng@example.org",
-    message: "The customer service team were excellent when my order went missing.",
-    expect: { theme: "support", ...PRAISE },
+    message: "The delivery team were excellent and took the old mattress away too.",
+    expect: { theme: "delivery", ...PRAISE },
   },
   {
     seq: 39, daysAgo: 8, time: "09:40", rating: null, channel: null,
@@ -295,8 +295,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 42, daysAgo: 7, time: "13:30", rating: 1, channel: "web",
     name: "Marcus Hale", email: "marcus.hale@example.net",
-    message: "Items keep falling out of my basket before I can pay.",
-    expect: { theme: "website", ...COMPLAINT },
+    message: "The handle came off my new saucepan the first time I used it. Poor quality.",
+    expect: { theme: "product_quality", ...COMPLAINT },
   },
   {
     // One website and one support keyword: the tie goes to website, which the tie order puts first.
@@ -320,8 +320,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 46, daysAgo: 4, time: "17:25", rating: null, channel: "web",
     name: "Molly Kerr", email: "molly.kerr@example.com",
-    message: "The new basket page is great and shows the full cost up front.",
-    expect: { theme: "website", ...PRAISE },
+    message: "The courier rang ahead and carried the sofa into the lounge. Great service.",
+    expect: { theme: "delivery", ...PRAISE },
   },
   {
     seq: 47, daysAgo: 3, time: "22:10", rating: null, channel: "phone",
@@ -332,8 +332,8 @@ export const SEED_ITEMS: readonly SeedItem[] = [
   {
     seq: 48, daysAgo: 2, time: "14:35", rating: null, channel: "chat",
     name: "Anika Shah", email: "anika.shah@example.net",
-    message: "Thank you for the help choosing curtains over chat.",
-    expect: { theme: "support", ...PRAISE },
+    message: "Thank you for the evening delivery slot. It made a busy week much easier.",
+    expect: { theme: "delivery", ...PRAISE },
   },
   {
     seq: 49, daysAgo: 1, time: "10:10", rating: null, channel: null,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CHANNELS, STAFF, THEMES } from "@/lib/domain";
+import { CHANNELS, STAFF, THEMES, type Theme } from "@/lib/domain";
 import { addDays, localDay, today } from "@/lib/local-date";
 import { getClassifier } from "@/server/classifier";
 import type { Classifier, Evidence } from "@/server/classifier/types";
@@ -21,6 +21,14 @@ afterEach(() => {
 const SEED_SIZE = 50;
 const OLDEST_DAYS_AGO = 42;
 const RATINGS = [1, 2, 3, 4, 5] as const;
+// Uneven on purpose: equal counts would draw a theme chart of identical bars, which reads as made up.
+const THEME_COUNTS: Record<Theme, number> = {
+  delivery: 14,
+  product_quality: 12,
+  billing: 10,
+  support: 8,
+  website: 6,
+};
 
 const count = (test: (item: SeedItem) => boolean) => SEED_ITEMS.filter(test).length;
 const opensCase = (item: SeedItem) => OPENS_CASE.has(item.expect.action);
@@ -71,7 +79,7 @@ describe("seed items", () => {
     ...THEMES.map((theme): Target => [
       `theme ${theme}`,
       count((i) => i.expect.theme === theme),
-      [8, 12],
+      exactly(THEME_COUNTS[theme]),
     ]),
     ["entries in the last 6 days", count((i) => i.daysAgo <= 6), [6, 9]],
     ["days with no entry", OLDEST_DAYS_AGO - new Set(SEED_ITEMS.map((i) => i.daysAgo)).size, atLeast(1)],
