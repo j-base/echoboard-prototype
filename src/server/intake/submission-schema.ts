@@ -22,9 +22,9 @@ const RATING_MESSAGE = "Choose a rating from 1 to 5, or none.";
 const CHANNEL_MESSAGE = "Choose web, email, phone or chat, or none.";
 
 // A form sends nothing for an optional choice left unset, which means the same as an empty one.
-const missingAsEmpty = (value: unknown) => value ?? "";
+export const missingAsEmpty = (value: unknown) => value ?? "";
 // A browser sends each line break in a text area as CR LF, which the page's length limit counts once.
-const foldLineBreaks = (value: unknown) =>
+export const foldLineBreaks = (value: unknown) =>
   typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value;
 
 export const submissionSchema = z.object({

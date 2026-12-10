@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getClassifier } from "@/server/classifier";
-import type { Classification, Classifier } from "@/server/classifier/types";
+import type { Classification, Classifier, ItemLabels } from "@/server/classifier/types";
 import type { Db } from "@/server/db/client";
 import { cases, feedbackItems } from "@/server/db/schema";
 import { classificationSchema } from "@/server/intake/classification-schema";
@@ -20,7 +20,7 @@ export type IntakeResult =
   | { status: "already_sent" }
   | { status: "refused" };
 
-type Decision = ReturnType<typeof decideAction>;
+export type Decision = ReturnType<typeof decideAction>;
 type Saved = { itemNumber: number; caseNumber: number | null } & Pick<Submission, Field>;
 
 const REFUSED: IntakeResult = { status: "refused" };
@@ -30,11 +30,15 @@ const FIELD_SET: ReadonlySet<PropertyKey> = new Set(FIELDS);
 const isField = (key: PropertyKey | undefined): key is Field =>
   key !== undefined && FIELD_SET.has(key);
 
-function fieldErrors(error: z.ZodError): Partial<Record<Field, string>> {
-  const errors: Partial<Record<Field, string>> = {};
+/** Each named field's first message; an issue whose path does not start with a key `isKey` accepts is dropped. */
+export function fieldErrors<K extends PropertyKey>(
+  error: z.ZodError,
+  isKey: (key: PropertyKey | undefined) => key is K,
+): Partial<Record<K, string>> {
+  const errors: Partial<Record<K, string>> = {};
   for (const { path, message } of error.issues) {
     const field = path[0];
-    if (isField(field)) errors[field] ??= message;
+    if (isKey(field)) errors[field] ??= message;
   }
   return errors;
 }
@@ -63,11 +67,14 @@ function answerResend(saved: Saved, s: Submission): IntakeResult {
   return { status: "saved", itemNumber: saved.itemNumber, caseNumber: saved.caseNumber, duplicate: true };
 }
 
-// A rejected promise or an answer outside the closed sets refuses the submission, with no retry.
-async function classify(classifier: Classifier, s: Submission): Promise<Classification | null> {
+// A rejected promise or an answer outside the closed sets refuses the message, with no retry.
+export async function classifyMessage(
+  classifier: Classifier,
+  input: { message: string; rating: number | null },
+): Promise<Classification | null> {
   let answer: unknown;
   try {
-    answer = await classifier.classify({ message: s.message, rating: s.rating });
+    answer = await classifier.classify(input);
   } catch {
     return null;
   }
@@ -75,7 +82,7 @@ async function classify(classifier: Classifier, s: Submission): Promise<Classifi
   return checked.success ? checked.data : null;
 }
 
-function decide(labels: Classification): Decision | null {
+export function decide(labels: ItemLabels): Decision | null {
   const values = {
     theme: labels.theme.value,
     sentiment: labels.sentiment.value,
@@ -86,6 +93,21 @@ function decide(labels: Classification): Decision | null {
   } catch {
     return null;
   }
+}
+
+/** An item's label and decision columns, the same for an item from the form and one a survey answer opens. */
+export function labelColumns(labels: ItemLabels, decision: Decision) {
+  return {
+    theme: labels.theme.value,
+    themeEvidence: labels.theme.evidence,
+    sentiment: labels.sentiment.value,
+    sentimentEvidence: labels.sentiment.evidence,
+    urgency: labels.urgency.value,
+    urgencyEvidence: labels.urgency.evidence,
+    action: decision.action,
+    actionRule: decision.rule,
+    actionReason: decision.reason,
+  } satisfies Partial<typeof feedbackItems.$inferInsert>;
 }
 
 function itemRow(
@@ -102,15 +124,7 @@ function itemRow(
     customerEmail: s.email,
     rating: s.rating,
     channel: s.channel,
-    theme: labels.theme.value,
-    themeEvidence: labels.theme.evidence,
-    sentiment: labels.sentiment.value,
-    sentimentEvidence: labels.sentiment.evidence,
-    urgency: labels.urgency.value,
-    urgencyEvidence: labels.urgency.evidence,
-    action: decision.action,
-    actionRule: decision.rule,
-    actionReason: decision.reason,
+    ...labelColumns(labels, decision),
   };
 }
 
@@ -162,13 +176,16 @@ export async function intake(
   opts: { classifier?: Classifier; now?: Date } = {},
 ): Promise<IntakeResult> {
   const parsed = submissionSchema.safeParse(raw);
-  if (!parsed.success) return { status: "invalid", errors: fieldErrors(parsed.error) };
+  if (!parsed.success) return { status: "invalid", errors: fieldErrors(parsed.error, isField) };
   const submission = parsed.data;
 
   const earlier = findSaved(db, submission.submissionId);
   if (earlier) return answerResend(earlier, submission);
 
-  const labels = await classify(opts.classifier ?? getClassifier(), submission);
+  const labels = await classifyMessage(opts.classifier ?? getClassifier(), {
+    message: submission.message,
+    rating: submission.rating,
+  });
   if (!labels) return REFUSED;
   const decision = decide(labels);
   if (!decision) return REFUSED;
