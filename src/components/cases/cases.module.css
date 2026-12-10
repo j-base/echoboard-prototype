@@ -1,0 +1,77 @@
+.chevrons {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each stage is an arrow pointing at the next; every one after the first is notched to take the one before. */
+.chevron {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 16px 0 24px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%);
+  white-space: nowrap;
+}
+
+.chevron:first-child {
+  margin-left: 0;
+  padding-left: 16px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+}
+
+.earlier {
+  background: var(--eb-green-bg);
+  color: var(--eb-green-text);
+}
+
+.current {
+  background: var(--eb-accent);
+  color: var(--eb-card);
+  font-weight: 700;
+}
+
+.later {
+  background: var(--eb-card);
+  color: var(--eb-muted);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.controlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ownerChoice {
+  flex: 1;
+  width: auto;
+  min-width: 160px;
+}
+
+/* Two classes, so the spacing wins over the kit's field error whichever sheet loads last. */
+.controls .outcome {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.controls .outcome:empty {
+  margin-top: 0;
+}
+
+.changed {
+  color: var(--eb-green-text);
+}

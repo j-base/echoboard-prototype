@@ -1,0 +1,210 @@
+.dateControl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.dateFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dateField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 152px;
+  font-weight: 600;
+}
+
+.shownDates {
+  margin: 0;
+  color: var(--eb-muted);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+.tile {
+  margin: 0;
+}
+
+.tileLabel {
+  color: var(--eb-muted);
+  font-weight: 600;
+}
+
+.tileCount {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.green {
+  color: var(--eb-green-text);
+}
+
+.rose {
+  color: var(--eb-rose-text);
+}
+
+.amber {
+  color: var(--eb-amber-text);
+}
+
+.slate {
+  color: var(--eb-slate-text);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.barLabel {
+  font-weight: 600;
+}
+
+.barValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.barTrack {
+  flex: 1;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--eb-slate-bg);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--eb-accent);
+}
+
+.barCount {
+  min-width: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chartCaption {
+  margin: 0 0 12px;
+  color: var(--eb-muted);
+}
+
+/* The plot's end padding leaves room for a last date wider than its day. */
+.dailyChart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 160px auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding-inline-end: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--eb-muted);
+}
+
+.yAxis {
+  position: relative;
+  min-width: 16px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  display: grid;
+}
+
+.gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--eb-border);
+}
+
+/* The whole day's column carries the hover title, a larger target than a short bar. */
+.slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar {
+  width: 65%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--eb-accent);
+}
+
+/* Today is only part done, so its bar is drawn lighter rather than read as a drop. */
+.todayBar {
+  background: color-mix(in srgb, var(--eb-accent) 35%, var(--eb-card));
+  box-shadow: inset 0 0 0 1px var(--eb-accent);
+}
+
+.dayLabels {
+  grid-column: 2;
+  display: grid;
+}
+
+.dayLabel {
+  position: relative;
+  height: 16px;
+}
+
+.dayLabelText {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (width < 1000px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}

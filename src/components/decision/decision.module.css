@@ -1,0 +1,92 @@
+.actionReason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  margin: 0;
+}
+
+.part {
+  min-width: 0;
+}
+
+.part dt {
+  color: var(--eb-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.part dd {
+  margin: 0;
+}
+
+.action {
+  font-weight: 600;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.explainToggle {
+  color: var(--eb-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explainToggle:hover {
+  color: var(--eb-accent-hover);
+}
+
+.explainToggle:focus-visible {
+  outline: 2px solid var(--eb-accent);
+  outline-offset: 2px;
+}
+
+.explainBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rule,
+.note {
+  margin: 0;
+}
+
+.note {
+  color: var(--eb-muted);
+}
+
+.evidence {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.evidence dt {
+  color: var(--eb-muted);
+  font-weight: 600;
+}
+
+.evidence dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 600px) {
+  .actionReason {
+    grid-template-columns: 1fr;
+  }
+}

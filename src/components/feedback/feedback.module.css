@@ -1,0 +1,25 @@
+.messageStart {
+  min-width: 200px;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  font-weight: 600;
+}
+
+.reason {
+  min-width: 160px;
+  color: var(--eb-muted);
+}
+
+.noCase {
+  color: var(--eb-muted);
+}
+
+/* Below this the floors would push the last columns out of the card, so the table shares the room itself. */
+@media (width < 1200px) {
+  .messageStart,
+  .reason {
+    min-width: 0;
+  }
+}
