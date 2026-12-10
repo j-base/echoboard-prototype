@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANNELS, STAFF, THEMES, type Theme } from "@/lib/domain";
 import { addDays, localDay, today } from "@/lib/local-date";
 import { getClassifier } from "@/server/classifier";
-import type { Classifier, Evidence } from "@/server/classifier/types";
+import type { Classifier, ItemEvidence } from "@/server/classifier/types";
 import type { Db } from "@/server/db/client";
 import { cases, feedbackItems } from "@/server/db/schema";
 import { OPENS_CASE } from "@/server/rules/action-rules";
@@ -156,7 +156,7 @@ describe("loadSeed", () => {
     );
     const days = items.map((i) => localDay(i.arrivedAt));
     expect([days[0], days.at(-1)]).toEqual(["2026-10-26", "2026-12-06"]);
-    const sentimentFrom = (test: (e: Evidence) => boolean) => items.some((i) => test(i.sentimentEvidence));
+    const sentimentFrom = (test: (e: ItemEvidence) => boolean) => items.some((i) => test(i.sentimentEvidence));
     expect({
       ratingOf1Or2: sentimentFrom((e) => e.kind === "rating" && e.rating <= 2),
       ratingOf4Or5: sentimentFrom((e) => e.kind === "rating" && e.rating >= 4),

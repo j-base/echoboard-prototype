@@ -162,3 +162,106 @@ describe("the data file's tables", () => {
     expect(snapshot(db)).toEqual(before);
   });
 });
+
+const SURVEY_TABLES = [
+  "surveys",
+  "survey_questions",
+  "survey_options",
+  "survey_settings",
+  "survey_sends",
+  "survey_responses",
+  "survey_answers",
+] as const;
+const TOKEN = "t".repeat(43);
+const OTHER_TOKEN = "u".repeat(43);
+const SEND: Row = {
+  survey_number: 1,
+  sent_at: Date.UTC(2026, 10, 4, 9),
+  customer_name: "Priya Shah",
+  customer_email: "priya@example.com",
+  channel: "web",
+};
+const RESPONSE: Row = { arrived_at: Date.UTC(2026, 10, 4, 10), score: 3 };
+
+const surveySnapshot = (db: Db) =>
+  Object.fromEntries(SURVEY_TABLES.map((table) => [table, db.$client.prepare(`SELECT * FROM ${table}`).all()]));
+
+/**
+ * Cases 1 and 2 (items 1 and 3); send 1 for case 1, answered by response 1, which opened item 2; seeded send 2,
+ * with no case, not answered.
+ */
+function withAnsweredSend(): Db {
+  const db = withTwoItems();
+  newItem({})(db);
+  insert(db, "cases", { item_number: 3 });
+  insert(db, "survey_sends", { ...SEND, case_number: 1, token: TOKEN });
+  insert(db, "survey_sends", { ...SEND, case_number: null, token: null });
+  insert(db, "survey_responses", { ...RESPONSE, send_number: 1, follow_up_item_number: 2 });
+  return db;
+}
+
+describe("the survey tables", () => {
+  it.each<[name: string, write: Write, error: string]>([
+    [
+      "a second response to one send",
+      (db) => insert(db, "survey_responses", { ...RESPONSE, send_number: 1 }),
+      "UNIQUE constraint failed: survey_responses.send_number",
+    ],
+    [
+      "a second send for one case",
+      (db) => insert(db, "survey_sends", { ...SEND, case_number: 1, token: OTHER_TOKEN }),
+      "UNIQUE constraint failed: survey_sends.case_number",
+    ],
+    [
+      "a send for a case without a token",
+      (db) => insert(db, "survey_sends", { ...SEND, case_number: 2, token: null }),
+      failedCheck("survey_sends_link_ck"),
+    ],
+    [
+      "a send with a token but no case",
+      (db) => insert(db, "survey_sends", { ...SEND, case_number: null, token: OTHER_TOKEN }),
+      failedCheck("survey_sends_link_ck"),
+    ],
+    [
+      "a second send with the same token, on another case",
+      (db) => insert(db, "survey_sends", { ...SEND, case_number: 2, token: TOKEN }),
+      "UNIQUE constraint failed: survey_sends.token",
+    ],
+    [
+      "a second response naming the same follow-up item, on another send",
+      (db) => insert(db, "survey_responses", { ...RESPONSE, send_number: 2, follow_up_item_number: 2 }),
+      "UNIQUE constraint failed: survey_responses.follow_up_item_number",
+    ],
+    [
+      "a second setting row",
+      (db) =>
+        insert(db, "survey_settings", {
+          id: 2,
+          enabled: 0,
+          survey_number: 1,
+          recommend_low: 6,
+          satisfaction_low: 2,
+          ease_low: 2,
+        }),
+      failedCheck("survey_settings_one_row_ck"),
+    ],
+    [
+      "a second recommend survey",
+      (db) => insert(db, "surveys", { name: "Recommend again", kind: "recommend", updated_at: Date.UTC(2026, 10, 4) }),
+      "UNIQUE constraint failed: surveys.kind",
+    ],
+    [
+      "option points of 101",
+      (db) => insert(db, "survey_options", { question_number: 1, position: 1, text: "Great", points: 101 }),
+      failedCheck("survey_options_points_ck"),
+    ],
+  ])("reject %s and leave every survey table unchanged", (_name, write, error) => {
+    const db = withAnsweredSend();
+    const before = surveySnapshot(db);
+    expect(before.survey_sends).toHaveLength(2);
+    expect(before.survey_responses).toHaveLength(1);
+
+    expect(() => write(db)).toThrow(error);
+    expect(surveySnapshot(db)).toEqual(before);
+  });
+});

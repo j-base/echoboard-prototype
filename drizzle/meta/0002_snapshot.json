@@ -1,0 +1,918 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "8ee59a9f-5101-40a9-b43d-b3b713efddda",
+  "prevId": "d4115712-2ff0-4252-b456-358e75a61d39",
+  "tables": {
+    "cases": {
+      "name": "cases",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_number": {
+          "name": "item_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'new'"
+        },
+        "owner": {
+          "name": "owner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "cases_item_number_unique": {
+          "name": "cases_item_number_unique",
+          "columns": [
+            "item_number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "cases_item_number_feedback_items_number_fk": {
+          "name": "cases_item_number_feedback_items_number_fk",
+          "tableFrom": "cases",
+          "tableTo": "feedback_items",
+          "columnsFrom": [
+            "item_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "cases_status_ck": {
+          "name": "cases_status_ck",
+          "value": "status IN ('new', 'in_progress', 'resolved')"
+        },
+        "cases_owner_ck": {
+          "name": "cases_owner_ck",
+          "value": "owner IS NULL OR owner IN ('Maya Chen', 'Ravi Menon', 'Claire Dubois', 'Jonas Berg')"
+        }
+      }
+    },
+    "feedback_items": {
+      "name": "feedback_items",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "submission_id": {
+          "name": "submission_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "theme_evidence": {
+          "name": "theme_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sentiment": {
+          "name": "sentiment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sentiment_evidence": {
+          "name": "sentiment_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "urgency": {
+          "name": "urgency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "urgency_evidence": {
+          "name": "urgency_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_rule": {
+          "name": "action_rule",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_reason": {
+          "name": "action_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "feedback_items_submission_id_unique": {
+          "name": "feedback_items_submission_id_unique",
+          "columns": [
+            "submission_id"
+          ],
+          "isUnique": true
+        },
+        "feedback_items_arrived_idx": {
+          "name": "feedback_items_arrived_idx",
+          "columns": [
+            "arrived_at",
+            "number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "feedback_items_rating_ck": {
+          "name": "feedback_items_rating_ck",
+          "value": "rating IS NULL OR rating BETWEEN 1 AND 5"
+        },
+        "feedback_items_channel_ck": {
+          "name": "feedback_items_channel_ck",
+          "value": "channel IS NULL OR channel IN ('web', 'email', 'phone', 'chat')"
+        },
+        "feedback_items_theme_ck": {
+          "name": "feedback_items_theme_ck",
+          "value": "theme IN ('billing', 'delivery', 'product_quality', 'support', 'website')"
+        },
+        "feedback_items_sentiment_ck": {
+          "name": "feedback_items_sentiment_ck",
+          "value": "sentiment IN ('positive', 'neutral', 'negative')"
+        },
+        "feedback_items_urgency_ck": {
+          "name": "feedback_items_urgency_ck",
+          "value": "urgency IN ('low', 'medium', 'high')"
+        },
+        "feedback_items_action_ck": {
+          "name": "feedback_items_action_ck",
+          "value": "action IN ('open_case', 'escalate', 'thank_you', 'no_action')"
+        },
+        "feedback_items_rule_ck": {
+          "name": "feedback_items_rule_ck",
+          "value": "action_rule BETWEEN 1 AND 6"
+        }
+      }
+    },
+    "meta": {
+      "name": "meta",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "sessions": {
+      "name": "sessions",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "survey_answers": {
+      "name": "survey_answers",
+      "columns": {
+        "response_number": {
+          "name": "response_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "question_number": {
+          "name": "question_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "option_number": {
+          "name": "option_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "survey_answers_response_number_survey_responses_number_fk": {
+          "name": "survey_answers_response_number_survey_responses_number_fk",
+          "tableFrom": "survey_answers",
+          "tableTo": "survey_responses",
+          "columnsFrom": [
+            "response_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "survey_answers_question_number_survey_questions_number_fk": {
+          "name": "survey_answers_question_number_survey_questions_number_fk",
+          "tableFrom": "survey_answers",
+          "tableTo": "survey_questions",
+          "columnsFrom": [
+            "question_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "survey_answers_option_number_survey_options_number_fk": {
+          "name": "survey_answers_option_number_survey_options_number_fk",
+          "tableFrom": "survey_answers",
+          "tableTo": "survey_options",
+          "columnsFrom": [
+            "option_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "survey_answers_response_number_question_number_pk": {
+          "columns": [
+            "response_number",
+            "question_number"
+          ],
+          "name": "survey_answers_response_number_question_number_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "survey_options": {
+      "name": "survey_options",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "question_number": {
+          "name": "question_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "survey_options_position_uq": {
+          "name": "survey_options_position_uq",
+          "columns": [
+            "question_number",
+            "position"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "survey_options_question_number_survey_questions_number_fk": {
+          "name": "survey_options_question_number_survey_questions_number_fk",
+          "tableFrom": "survey_options",
+          "tableTo": "survey_questions",
+          "columnsFrom": [
+            "question_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "survey_options_points_ck": {
+          "name": "survey_options_points_ck",
+          "value": "points BETWEEN -100 AND 100"
+        }
+      }
+    },
+    "survey_questions": {
+      "name": "survey_questions",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "survey_number": {
+          "name": "survey_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answer_type": {
+          "name": "answer_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "survey_questions_position_uq": {
+          "name": "survey_questions_position_uq",
+          "columns": [
+            "survey_number",
+            "position"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "survey_questions_survey_number_surveys_number_fk": {
+          "name": "survey_questions_survey_number_surveys_number_fk",
+          "tableFrom": "survey_questions",
+          "tableTo": "surveys",
+          "columnsFrom": [
+            "survey_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "survey_questions_answer_type_ck": {
+          "name": "survey_questions_answer_type_ck",
+          "value": "answer_type IN ('scale_0_10', 'scale_1_5', 'single_choice', 'short_answer', 'long_answer')"
+        }
+      }
+    },
+    "survey_responses": {
+      "name": "survey_responses",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "send_number": {
+          "name": "send_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "follow_up_item_number": {
+          "name": "follow_up_item_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "survey_responses_send_number_unique": {
+          "name": "survey_responses_send_number_unique",
+          "columns": [
+            "send_number"
+          ],
+          "isUnique": true
+        },
+        "survey_responses_follow_up_item_number_unique": {
+          "name": "survey_responses_follow_up_item_number_unique",
+          "columns": [
+            "follow_up_item_number"
+          ],
+          "isUnique": true
+        },
+        "survey_responses_arrived_idx": {
+          "name": "survey_responses_arrived_idx",
+          "columns": [
+            "arrived_at",
+            "number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "survey_responses_send_number_survey_sends_number_fk": {
+          "name": "survey_responses_send_number_survey_sends_number_fk",
+          "tableFrom": "survey_responses",
+          "tableTo": "survey_sends",
+          "columnsFrom": [
+            "send_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "survey_responses_follow_up_item_number_feedback_items_number_fk": {
+          "name": "survey_responses_follow_up_item_number_feedback_items_number_fk",
+          "tableFrom": "survey_responses",
+          "tableTo": "feedback_items",
+          "columnsFrom": [
+            "follow_up_item_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "survey_sends": {
+      "name": "survey_sends",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "survey_number": {
+          "name": "survey_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "case_number": {
+          "name": "case_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "survey_sends_case_number_unique": {
+          "name": "survey_sends_case_number_unique",
+          "columns": [
+            "case_number"
+          ],
+          "isUnique": true
+        },
+        "survey_sends_token_unique": {
+          "name": "survey_sends_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "survey_sends_sent_idx": {
+          "name": "survey_sends_sent_idx",
+          "columns": [
+            "sent_at",
+            "number"
+          ],
+          "isUnique": false
+        },
+        "survey_sends_survey_idx": {
+          "name": "survey_sends_survey_idx",
+          "columns": [
+            "survey_number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "survey_sends_survey_number_surveys_number_fk": {
+          "name": "survey_sends_survey_number_surveys_number_fk",
+          "tableFrom": "survey_sends",
+          "tableTo": "surveys",
+          "columnsFrom": [
+            "survey_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "survey_sends_case_number_cases_number_fk": {
+          "name": "survey_sends_case_number_cases_number_fk",
+          "tableFrom": "survey_sends",
+          "tableTo": "cases",
+          "columnsFrom": [
+            "case_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "survey_sends_channel_ck": {
+          "name": "survey_sends_channel_ck",
+          "value": "channel IS NULL OR channel IN ('web', 'email', 'phone', 'chat')"
+        },
+        "survey_sends_link_ck": {
+          "name": "survey_sends_link_ck",
+          "value": "(case_number IS NULL) = (token IS NULL)"
+        }
+      }
+    },
+    "survey_settings": {
+      "name": "survey_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "survey_number": {
+          "name": "survey_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recommend_low": {
+          "name": "recommend_low",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "satisfaction_low": {
+          "name": "satisfaction_low",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ease_low": {
+          "name": "ease_low",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "survey_settings_survey_number_surveys_number_fk": {
+          "name": "survey_settings_survey_number_surveys_number_fk",
+          "tableFrom": "survey_settings",
+          "tableTo": "surveys",
+          "columnsFrom": [
+            "survey_number"
+          ],
+          "columnsTo": [
+            "number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "survey_settings_one_row_ck": {
+          "name": "survey_settings_one_row_ck",
+          "value": "id = 1"
+        },
+        "survey_settings_recommend_low_ck": {
+          "name": "survey_settings_recommend_low_ck",
+          "value": "recommend_low BETWEEN 0 AND 10"
+        },
+        "survey_settings_satisfaction_low_ck": {
+          "name": "survey_settings_satisfaction_low_ck",
+          "value": "satisfaction_low BETWEEN 1 AND 5"
+        },
+        "survey_settings_ease_low_ck": {
+          "name": "survey_settings_ease_low_ck",
+          "value": "ease_low BETWEEN 1 AND 5"
+        }
+      }
+    },
+    "surveys": {
+      "name": "surveys",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "surveys_stock_kind_uq": {
+          "name": "surveys_stock_kind_uq",
+          "columns": [
+            "kind"
+          ],
+          "isUnique": true,
+          "where": "kind <> 'custom'"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "surveys_kind_ck": {
+          "name": "surveys_kind_ck",
+          "value": "kind IN ('recommend', 'satisfaction', 'ease', 'custom')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

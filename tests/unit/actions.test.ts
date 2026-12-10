@@ -9,7 +9,7 @@ import { DEMO_PASSWORD, DEMO_USERNAME } from "@/server/auth/demo-account";
 import { createSessionRow, readSession } from "@/server/auth/tokens";
 import { KeywordClassifier } from "@/server/classifier/keyword-classifier";
 import type { Db } from "@/server/db/client";
-import { cases, feedbackItems, sessions } from "@/server/db/schema";
+import { cases, feedbackItems, sessions, surveySends } from "@/server/db/schema";
 import { intake } from "@/server/intake/intake";
 import { createTestDb } from "./helpers";
 
@@ -281,6 +281,18 @@ describe("case actions", () => {
     });
     expect(db.select().from(cases).where(eq(cases.number, target)).get()?.[field]).toBe(value);
     expect(allCases().find((row) => row.number === decoy)).toEqual(decoyBefore);
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("changeCaseStatus with a session and the follow-up survey on says the case moved to Resolved and makes its one send", async () => {
+    signIn();
+    db.$client.prepare("UPDATE survey_settings SET enabled = 1").run();
+
+    expect(await changeCaseStatus(IDLE, form({ caseNumber: String(target), status: "resolved" }))).toStrictEqual({
+      status: "changed",
+      message: "Moved to Resolved",
+    });
+    expect(db.select({ caseNumber: surveySends.caseNumber }).from(surveySends).all()).toEqual([{ caseNumber: target }]);
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 

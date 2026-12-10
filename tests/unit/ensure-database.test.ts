@@ -50,6 +50,15 @@ const SPILL_ROW_BYTES = 1000;
 // A staging copy's name as a start that crashed would leave it.
 const LEFTOVER_STAGING = ".seeding-0123456789ab";
 const ITEM_GUARDS = ["feedback_items_no_delete", "feedback_items_no_update"];
+const SURVEY_TABLES_CHILD_FIRST = [
+  "survey_answers",
+  "survey_responses",
+  "survey_sends",
+  "survey_settings",
+  "survey_options",
+  "survey_questions",
+  "surveys",
+];
 
 let dir: string;
 
@@ -82,13 +91,26 @@ function countRows(path: string, table: string): number {
 
 const itemCount = (path: string) => countRows(path, "feedback_items");
 
-/** Marks a finished file's latest migration unapplied, dropping each item guard it made but those in `kept`. */
-function forgetLatestMigration(path: string, kept: readonly string[] = []): void {
+function enabledSetting(path: string): number[] {
+  const client = new Database(path, { readonly: true, fileMustExist: true });
+  try {
+    return (client.prepare("SELECT enabled FROM survey_settings").all() as { enabled: number }[]).map((row) => row.enabled);
+  } finally {
+    client.close();
+  }
+}
+
+/**
+ * Makes a finished file look as it did before the item-guard and survey migrations: the survey tables dropped, each
+ * item guard but those in `kept` dropped, and both migration rows forgotten.
+ */
+function forgetSurveyAndGuardMigrations(path: string, kept: readonly string[] = []): void {
   const client = new Database(path, { fileMustExist: true });
   try {
+    for (const table of SURVEY_TABLES_CHILD_FIRST) client.exec(`DROP TABLE ${table}`);
     for (const guard of ITEM_GUARDS) if (!kept.includes(guard)) client.exec(`DROP TRIGGER ${guard}`);
     const latest = "DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)";
-    expect(client.prepare(latest).run().changes).toBe(1);
+    for (let i = 0; i < 2; i++) expect(client.prepare(latest).run().changes).toBe(1);
   } finally {
     client.close();
   }
@@ -205,20 +227,23 @@ describe("ensureDatabase", () => {
     expect(loadSeed).toHaveBeenCalledTimes(1);
   });
 
-  it("brings a kept file up to the latest migration, keeping its items", async () => {
+  it("brings a kept file up to the latest migration, keeping its items and gaining the stock surveys with the follow-up survey off", async () => {
     expect(await ensureDatabase(path)).toBe("created");
     await addItem(path);
-    forgetLatestMigration(path);
+    forgetSurveyAndGuardMigrations(path);
     expect(itemGuards(path)).toEqual([]);
 
     expect(await ensureDatabase(path)).toBe("kept");
     expect(itemGuards(path)).toEqual(ITEM_GUARDS);
     expect(itemCount(path)).toBe(SEED_ITEMS.length + 1);
+    expect(countRows(path, "surveys")).toBe(3);
+    expect(enabledSetting(path)).toEqual([0]);
+    expect([countRows(path, "survey_sends"), countRows(path, "survey_responses")]).toEqual([0, 0]);
   });
 
   it("keeps a file whose pending migration an overlapping start applied after this one looked", async () => {
     expect(await ensureDatabase(path)).toBe("created");
-    forgetLatestMigration(path);
+    forgetSurveyAndGuardMigrations(path);
     const prepare = Database.prototype.prepare;
     let overtaken = false;
     // The other start migrates after this one read the last applied migration, before its BEGIN.
@@ -297,8 +322,9 @@ describe("ensureDatabase", () => {
 
   it("refuses a kept file whose upgrade fails, naming it and the cause, its migration rolled back", async () => {
     expect(await ensureDatabase(path)).toBe("created");
-    // Only the delete guard stays, so the latest migration makes the update guard, then fails, every attempt.
-    forgetLatestMigration(path, ["feedback_items_no_delete"]);
+    // Only the delete guard stays, so the item-guard migration makes the update guard, then fails, every attempt;
+    // the survey migration rolls back with it.
+    forgetSurveyAndGuardMigrations(path, ["feedback_items_no_delete"]);
     const applied = countRows(path, "__drizzle_migrations");
 
     await expect(ensureDatabase(path)).rejects.toThrow(
@@ -313,7 +339,7 @@ describe("ensureDatabase", () => {
     ["a new file", async () => undefined],
     ["a kept file", async (file) => {
       expect(await ensureDatabase(file)).toBe("created");
-      forgetLatestMigration(file);
+      forgetSurveyAndGuardMigrations(file);
     }],
   ])("names the real cause when SQLite has itself ended the migration's transaction, for %s", async (_, prepareFile) => {
     await prepareFile(path);
@@ -337,7 +363,7 @@ describe("ensureDatabase", () => {
 
   it("refuses a kept file whose rows cannot be checked after its upgrade, keeping the migration it ran once", async () => {
     expect(await ensureDatabase(path)).toBe("created");
-    forgetLatestMigration(path);
+    forgetSurveyAndGuardMigrations(path);
     const { prepare, pragma } = Database.prototype;
     let begins = 0;
     const prepareSpy = vi.spyOn(Database.prototype, "prepare").mockImplementation(function (this: Database.Database, source) {

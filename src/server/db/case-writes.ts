@@ -14,6 +14,7 @@ export function setCaseOwner(db: Db, caseNumber: number, owner: StaffName): Case
   return outcome(db.update(cases).set({ owner }).where(eq(cases.number, caseNumber)).run());
 }
 
-export function setCaseStatus(db: Db, caseNumber: number, status: CaseStatus): CaseWrite {
+// Takes only update, so a transaction can pass itself in.
+export function setCaseStatus(db: Pick<Db, "update">, caseNumber: number, status: CaseStatus): CaseWrite {
   return outcome(db.update(cases).set({ status }).where(eq(cases.number, caseNumber)).run());
 }

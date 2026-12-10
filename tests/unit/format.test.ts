@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatEvidence, formatMessageStart, parseRouteNumber } from "@/lib/format";
-import type { Evidence } from "@/server/classifier/types";
+import type { ItemEvidence } from "@/server/classifier/types";
 
 describe("parseRouteNumber", () => {
   it.each([
@@ -19,11 +19,13 @@ describe("parseRouteNumber", () => {
 });
 
 describe("formatEvidence", () => {
-  it.each<[Evidence, string]>([
+  it.each<[ItemEvidence, string]>([
     [{ kind: "keywords", keywords: ["charged"] }, 'from "charged"'],
     [{ kind: "keywords", keywords: ["parcel", "late"] }, 'from "parcel" and "late"'],
     [{ kind: "rating", rating: 1 }, "from the rating 1"],
     [{ kind: "default" }, "by default"],
+    [{ kind: "survey_score", score: 3 }, "from the survey score 3"],
+    [{ kind: "case_theme", caseNumber: 12 }, "from the theme of case C-12"],
   ])("words %j as %s", (evidence, phrase) => {
     expect(formatEvidence(evidence)).toBe(phrase);
   });

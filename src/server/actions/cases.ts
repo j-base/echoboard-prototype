@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { CASE_STATUS_LABELS, CASE_STATUSES, STAFF } from "@/lib/domain";
 import { parseRouteNumber } from "@/lib/format";
 import { requireAnalyst, requireLocalChange } from "@/server/auth/session";
-import { setCaseOwner, setCaseStatus } from "@/server/db/case-writes";
+import { setCaseOwner } from "@/server/db/case-writes";
 import { getDb } from "@/server/db/client";
+import { changeStatusAndSend } from "@/server/surveys/send-on-resolve";
 
 export type CaseChangeState =
   | { status: "idle" }
@@ -49,7 +50,7 @@ export async function changeCaseStatus(_prev: CaseChangeState, form: FormData): 
   const caseNumber = caseNumberOf(form);
   const status = form.get("status");
   if (caseNumber === null || !oneOf(CASE_STATUSES, status)) return REFUSED;
-  if (setCaseStatus(getDb(), caseNumber, status) === "not_found") return REFUSED;
+  if (changeStatusAndSend(getDb(), caseNumber, status) === "not_found") return REFUSED;
   revalidatePath("/", "layout");
   return { status: "changed", message: `Moved to ${CASE_STATUS_LABELS[status]}` };
 }

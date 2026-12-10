@@ -1,5 +1,5 @@
 import { startOfDay, type LocalDate } from "@/lib/local-date";
-import type { Evidence } from "@/server/classifier/types";
+import type { ItemEvidence } from "@/server/classifier/types";
 
 // A plain positive whole number; nine digits at most keeps every accepted number inside a signed 32-bit integer.
 const ROUTE_NUMBER = /^[1-9][0-9]{0,8}$/;
@@ -13,6 +13,7 @@ const CHARACTERS = new Intl.Segmenter("en-GB", { granularity: "grapheme" });
 
 export const formatItemNumber = (n: number): string => `F-${n}`;
 export const formatCaseNumber = (n: number): string => `C-${n}`;
+export const formatResponseNumber = (n: number): string => `R-${n}`;
 export const itemHref = (n: number): string => `/feedback/${n}`;
 export const caseHref = (n: number): string => `/cases/${n}`;
 export const formatOwner = (owner: string | null): string => owner ?? "Unassigned";
@@ -26,7 +27,7 @@ export const formatDay = (day: LocalDate): string => DAY.format(startOfDay(day))
 export const formatShortDay = (day: LocalDate): string => SHORT_DAY.format(startOfDay(day));
 export const formatList = (items: readonly string[]): string => AND_LIST.format(items);
 
-export function formatEvidence(evidence: Evidence): string {
+export function formatEvidence(evidence: ItemEvidence): string {
   switch (evidence.kind) {
     case "keywords":
       return `from ${formatList(evidence.keywords.map((keyword) => `"${keyword}"`))}`;
@@ -34,6 +35,10 @@ export function formatEvidence(evidence: Evidence): string {
       return `from the rating ${evidence.rating}`;
     case "default":
       return "by default";
+    case "survey_score":
+      return `from the survey score ${evidence.score}`;
+    case "case_theme":
+      return `from the theme of case ${formatCaseNumber(evidence.caseNumber)}`;
   }
 }
 
