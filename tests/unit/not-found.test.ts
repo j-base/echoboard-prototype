@@ -9,17 +9,28 @@ const fake = vi.hoisted(() => ({
   jar: new Map<string, string>(),
   cookieReads: { count: 0 },
   host: { current: null as string | null },
+  origin: { current: null as string | null },
   db: { current: undefined as unknown },
 }));
 
 vi.mock("next/headers", () => ({
-  headers: async () => ({ get: (name: string) => (name === "host" ? fake.host.current : null) }),
-  cookies: async () => (fake.cookieReads.count++, {
-    get: (name: string) => {
-      const value = fake.jar.get(name);
-      return value === undefined ? undefined : { name, value };
-    },
+  headers: async () => ({
+    get: (name: string) =>
+      name === "host"
+        ? fake.host.current
+        : name === "origin"
+          ? fake.origin.current
+          : null,
   }),
+  cookies: async () => (
+    fake.cookieReads.count++,
+    {
+      get: (name: string) => {
+        const value = fake.jar.get(name);
+        return value === undefined ? undefined : { name, value };
+      },
+    }
+  ),
 }));
 vi.mock("@/server/db/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/db/client")>()),
@@ -27,7 +38,8 @@ vi.mock("@/server/db/client", async (importOriginal) => ({
 }));
 
 const COOKIE = "echoboard_session";
-const NOT_LOCAL = "Echoboard answers only at its own address on this computer, such as http://127.0.0.1:3000.";
+const NOT_LOCAL =
+  "Echoboard answers only at its own address on this computer, such as http://127.0.0.1:3000.";
 const DASHBOARD_LINK = '<a href="/dashboard">Go to the dashboard</a>';
 const FORM_LINK = '<a href="/">Go to the feedback form</a>';
 const LOGIN_LINK = '<a href="/login">Staff sign in</a>';
@@ -42,12 +54,21 @@ beforeEach(() => {
   fake.jar.clear();
   fake.cookieReads.count = 0;
   fake.host.current = "127.0.0.1:3000";
+  fake.origin.current = null;
 });
 
 describe("the not-found page", () => {
   it("refuses a request addressed to another name before reading the session", async () => {
     signIn();
     fake.host.current = "rebound.example:3000";
+
+    await expect(NotFound()).rejects.toThrow(NOT_LOCAL);
+    expect(fake.cookieReads.count).toBe(0);
+  });
+
+  it("refuses a request from another site's page before reading the session", async () => {
+    signIn();
+    fake.origin.current = "http://rebound.example:3000";
 
     await expect(NotFound()).rejects.toThrow(NOT_LOCAL);
     expect(fake.cookieReads.count).toBe(0);

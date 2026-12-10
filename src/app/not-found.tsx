@@ -4,8 +4,9 @@ import { PublicFrame } from "@/components/ui/PublicFrame";
 import styles from "@/components/ui/ui.module.css";
 import { getSession, requireLocalHost } from "@/server/auth/session";
 
-// Outside both page groups, so it draws the public pages' frame itself. It only reads whether someone
-// is signed in, never asks them to be, so a signed-in analyst is pointed back to their own pages.
+// Outside both page groups, so it draws the public pages' frame itself. It refuses a request addressed
+// to another name first, then reads whether someone is signed in without asking them to be, so a
+// signed-in analyst is pointed back to their own pages.
 export default async function NotFound() {
   await requireLocalHost();
   const analyst = await getSession();
