@@ -327,6 +327,7 @@ flowchart LR
 | E-49 | A recommend link is waiting | Maya makes satisfaction the survey to send and sets the recommend low score to 4; the customer scores 5 | The page shows recommend, and no case opens | FR-41a, FR-41b |
 | E-50 | Tom has scored 3 | Maya opens the recommend survey's responses | Tom's heads the list, DETRACTOR, linked to the follow-up case | FR-45, FR-46 |
 | E-51 | Maya is viewing the last 7 days | Tom's response arrives, and she looks again | One more detractor; the NPS, its change, the rate and the trend's last point move. On all dates the NPS shows no change figure, though the counts still move | FR-37, FR-47, FR-47a, FR-47b, FR-47c, FR-48 |
+| E-54 | Maya is logged in | She opens the dashboard, then a waiting survey link | The dashboard shows the dark slate navigation with Dashboard as a blue-tinted pill, white cards, and the theme bars and daily trend chart in blue; the survey page shows the same type, a white card and a blue pill Submit | FR-51 |
 
 - **FR-8**: Echoboard MUST offer the analyst the screens in the table, each showing what its row lists.
   - Reason: these are the screens a person who knows such workbenches expects (KD-1).
@@ -444,6 +445,8 @@ Echoboard serves one presenter on one laptop: about 50 seed items plus the few a
 | Satisfaction section | The dashboard's scores, charts and counts of survey responses for the chosen dates |
 | Seed loader | Creates and seeds the data file when it is missing, and publishes it only once its seeding finishes. Writes the survey history |
 | Data file | Holds the items, the cases, the surveys, sends and responses, and the follow-up survey setting |
+
+The look of FR-51 adds no component: the analyst pages and the public pages, the form, the survey page and the login, each take it.
 
 ### Rules for the feedback item
 
@@ -638,6 +641,28 @@ The examples for these rules are under [Analyst screens](#analyst-screens).
   - From: KD-1
   - Covers: S-8
   - Checked by: reading the screens and the app's image and icon files.
+- **FR-51**: Every page MUST take the look in the table: the form, the login, the not-found page and the survey page as well as the analyst screens.
+  - Reason: a person who knows such workbenches recognises the screens at once (KD-1).
+  - Turned down: the look on the survey screens alone, which gives one app two looks.
+  - From: KD-14, KD-1
+  - Covers: S-16
+  - Checked by: reading the screens, and reading the font files and the code that loads them. The existing tests still pass unchanged, other than one that pins a colour or a style.
+
+| Part | The look |
+|---|---|
+| Colour | Echoboard's own colour values: one blue brand colour for links, primary buttons, the current navigation item, focus rings and charts, a darker blue on hover, a pale blue tint for the selected settings group and a chosen rating or choice; a light grey-blue page background; white cards. Each text colour has a contrast of 4.5:1 or more on its background |
+| Type | Open Sans at 14px as the base size, regular, semibold and bold; titles and the big scores keep their larger sizes. The app serves the three weights from font files it holds, committed in the repo or bundled from an installed package when it builds, so neither building nor running fetches a font from an outside service, as nothing leaves the laptop |
+| Left navigation | Dark slate, its current item a rounded blue-tinted pill, in place of today's dark teal; Sign out styled as a navigation item |
+| Buttons | Pill-shaped, at least 32px high; the primary one filled blue, the others outlined in blue |
+| Cards | Rounded corners and a soft shadow; a card title with a muted count beside it ("N results", "1 result" for one) where the card lists records. The worklist card is titled "Feedback items" and the case list card "Cases"; the Feedback page title keeps its "· N items" note |
+| Page titles | A small blue square tile with a white icon beside each analyst page title, the icon its section's navigation icon; the public pages take none |
+| Badges | Words shown in upper case by style alone, the words in the page unchanged, on a tinted fill: green for done or good (resolved, positive, promoter, ACTIVE), red for urgent or bad (escalated, negative, high, detractor), orange for warning (medium, in progress), purple for pending (new), grey for neutral (neutral, low, passive, themes, INACTIVE). A satisfaction or ease answer label is red at 1 and 2, grey at 3, and green at 4 and 5. Colour is never the only signal: the word always shows |
+| Stage chevron bar | The current stage filled brand blue with white bold text, earlier stages green with a tick, later stages grey; the stage words unchanged |
+| Tables | Semibold headers on a light grey band, striped rows |
+| Charts | The theme bars, the daily trend chart and the NPS trend line in the brand blue; the satisfaction section's five red to dark green colours unchanged |
+
+The look changes no layout, text, address or behaviour: only colour, type and shape, and the small additions: the page title tiles, the two card titles, the result counts and the stage bar's ticks. Every other rule holds. It comes after every survey part, so the surveys never wait on it; until then the survey screens take the app's look before it.
+
 - **FR-45**: Each survey screen and part MUST lay out as its row says.
   - Reason: a person who knows such workbenches expects these layouts.
   - From: KD-1
@@ -649,18 +674,18 @@ The examples for these rules are under [Analyst screens](#analyst-screens).
 | Surveys list | A page title with a small icon tile, and "Create survey" as the main button at the top right. A card "Surveys" with a muted "N results", and columns Name, Type (Recommend, Satisfaction, Ease or Custom), Questions, Responses (a link to the responses list), Score (NPS, CSAT %, CES or average points, a dash with no responses), Status as an upper-case badge (ACTIVE for the survey to send while the follow-up survey is on, INACTIVE otherwise), and Updated. The stock surveys list first, then custom surveys by number |
 | Survey editor | The name, then the question rows, each numbered 1-1, 1-2 and on, with its text and a grey pill at the right naming its answer type. An "Add question" menu of the answer types, a points field by each single-choice option, and "Preview" and Save at the top right. A question or option can be removed until the survey has a send. A stock survey, or a custom survey with a send, shows the same rows with only its wording open |
 | Survey page | One card: each question, a rating scale as a row of large buttons (0 to 10 in one row on a wide window, wrapping on a narrow one), with a stock survey's end labels from FR-39 under the row and a custom survey's numbers alone, a single choice as full-width stacked choices, then the comment box "Anything else you would like to tell us?" and Submit. Then "Thank you for your feedback." |
-| Responses list | A card "Responses" with "N results", and columns Response number, Customer, Score, Category as a badge (PROMOTER the new dark green, PASSIVE the existing grey, DETRACTOR the new red; the answer's label for satisfaction and ease; blank for custom), Channel, Submitted, and Follow-up case |
+| Responses list | A card "Responses" with "N results", and columns Response number, Customer, Score, Category as a badge (PROMOTER green, PASSIVE grey, DETRACTOR red, as FR-51's badges; the answer's label for satisfaction and ease; blank for custom), Channel, Submitted, and Follow-up case |
 | One response | Every question with its answer, then the comment |
 | "Survey sent" line | When it was sent, the email, the link with a Copy button, and waiting or answered |
 | Survey response card | The score with its scale, or a custom survey's points; the category badge, with none for a custom survey; the comment, the survey name, when it arrived, and links to the case the survey followed and any follow-up case, other than the case it is shown on |
 | Customer satisfaction section | Under the existing sections, a grey upper-case band "CUSTOMER SATISFACTION", then the cards below, each score card linking to its survey's responses |
-| NPS headline | The NPS as a big number with its change and an up or down arrow, no arrow for a change of 0, then promoter, passive and detractor rows with counts and percentages in the new dark green, the existing grey and the new red, over a three-colour bar of the three |
+| NPS headline | The NPS as a big number with its change and an up or down arrow, no arrow for a change of 0, then promoter, passive and detractor rows with counts and percentages in dark green, grey and red, over a three-colour bar of the three |
 | NPS gauge | A semicircle from -100 to 100 with ticks at -50, 0 and 50, five equal bands red, orange, yellow, light green and dark green, a needle and the value |
 | Satisfaction and ease cards | The CSAT % or CES average as the headline over a column chart of five bars in the same red to dark green order, the y-axis "# of survey responses", the x-axis "Customer satisfaction score" or "Customer ease of interaction score", each bar labelled with its scale word (FR-39) |
 | Responses and rate | The response count and the response rate, both over every survey. The count is responses that arrived in the range, which can differ from the sends behind the rate |
 | NPS trend | A line with one point for each week of the range that has recommend responses, skipping any week without |
 
-The five red to dark green chart colours are new. The promoter, passive and detractor badges and headline rows use the new dark green, the existing grey and the new red, and no existing colour changes.
+The five red to dark green chart colours, and the headline rows' dark green, grey and red, are the satisfaction section's own. The badges' colours follow FR-51.
 
 - **FR-46**: The responses list MUST list responses newest first, the higher response number first when two arrived at the same moment.
   - Reason: a new response, such as Tom's, shows at the top, as in the worklist.

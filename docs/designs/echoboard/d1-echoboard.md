@@ -18,7 +18,7 @@ Echoboard is a prototype web app that takes in customer feedback and labels each
 
 - **Fixed rules make every choice, so each choice has a reason.**
 - **One classifier does the labelling, and an AI language model could replace it with no other change to the app.** The seed's labels, its case mix and their tests assume the keyword classifier.
-- **Analysts work in a familiar case-management workbench layout, under Echoboard's own name and branding.**
+- **Analysts work in a familiar case-management workbench layout and look, under Echoboard's own name and branding.**
 - **When a case is resolved, Echoboard can send the customer a short follow-up survey, and a low score turns into a new case.** The send is simulated, with its link shown on the case, and the dashboard shows the results.
 - **The whole app runs on one laptop.**
 
@@ -79,6 +79,7 @@ flowchart LR
 - **S-13**: An analyst sees a customer satisfaction section on the dashboard for the chosen dates: the recommend survey's NPS with its gauge and trend, the satisfaction survey's customer satisfaction score (CSAT), the ease survey's customer effort score (CES), and the response count and response rate.
 - **S-14**: A stock survey answer at or below its low score becomes a new feedback item. The unchanged classifier labels it; intake then sets its sentiment to negative from the low score, its urgency by the existing urgency rule and, when no theme keyword matched, its theme from the case the survey followed; and the unchanged action rules open a follow-up case. The follow-up item, its case and the case the survey followed show a survey response card with the score, its category, the comment and links between the cases (KD-11).
 - **S-15**: An analyst lists each survey's responses, newest first, and opens each one to see every answer and the comment.
+- **S-16**: Every Echoboard screen, the analyst pages, the login, the feedback form, the survey page and the not-found page alike, shares one look in the style of the workbenches KD-1 follows: one blue brand colour on a light page, the Open Sans font, rounded cards, pill-shaped buttons, upper-case word badges, a small icon tile beside each page title and a result count on each card that lists records; layout, wording and behaviour stay as they are (KD-14).
 
 ### Out of Scope
 
@@ -89,7 +90,7 @@ flowchart LR
 - Drill-through from a dashboard chart, and survey results broken down by channel or theme: the section shows totals for the chosen dates.
 - Translated surveys and scheduled sends: surveys are in one language and go when a case is resolved.
 - Changing a stock survey's scale: the stock scales keep the industry scores comparable (KD-9).
-- Restyling Echoboard's existing screens or colours: they keep their look and colours; surveys add their own screens, a line and a card to the case view, a card to the item view, two navigation entries and a dashboard section.
+- A pixel-level copy of another product's screens or assets: Echoboard takes the workbench look under its own name and branding (KD-1, KD-14).
 - Spotting new themes early from feedback no keyword matches: fixed rules cannot find a theme they do not name.
 - Real sign-in beyond the demo login: the data is fictional (KD-5).
 - Links to email, a customer records system or any existing case-management product: Echoboard runs on its own.
@@ -163,6 +164,10 @@ Echoboard stores the names and email addresses customers type in, so it is for f
   - Reason: the whole flow runs on one laptop with no outside service (KD-4).
   - Turned down: real email, which needs an outside mail service and real addresses.
   - Cost: the presenter opens the link from the case in the customer's place.
+- **KD-14**: Every Echoboard screen takes the look of the case-management workbenches KD-1 follows: one blue brand colour, the Open Sans font, pill-shaped buttons, upper-case word badges, a small icon tile beside each page title and a result count on each list card (S-16).
+  - Reason: people who know such workbenches recognise the screens at once (KD-1).
+  - Turned down: keeping the dark teal look, which looks like a different kind of tool; restyling only the survey screens, which gives one app two looks.
+  - Cost: every screen changes look at once, so it is built last, after the surveys.
 
 ## Related Designs
 
